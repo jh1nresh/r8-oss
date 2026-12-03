@@ -22,8 +22,8 @@ dist/
 *.db-wal
 *.sqlite
 *.sqlite3
-data/
-uploads/
+/data/
+/uploads/
 
 # Logs & OS
 *.log
