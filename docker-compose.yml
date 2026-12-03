@@ -1,0 +1,42 @@
+services:
+  r8:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: r8:latest
+    container_name: r8-app
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3102}:3102"
+    environment:
+      - NODE_ENV=production
+      - PORT=3102
+      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3102}
+      - R8_DB_PATH=/app/data/r8.db
+      - R8_UPLOAD_DIR=/app/uploads
+      - R8_LICENSE_KEY=${R8_LICENSE_KEY:-}
+    volumes:
+      - r8_data:/app/data
+      - r8_uploads:/app/uploads
+
+  # Optional PostgreSQL service for high-scale self-hosting:
+  # Run with: docker compose --profile postgres up -d
+  postgres:
+    image: postgres:16-alpine
+    container_name: r8-postgres
+    profiles: ["postgres"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-r8}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-r8_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-r8}
+    ports:
+      - "5432:5432"
+    volumes:
+      - r8_pgdata:/var/lib/postgresql/data
+      - ./db/schema.postgres.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+
+volumes:
+  r8_data:
+  r8_uploads:
+  r8_pgdata:
