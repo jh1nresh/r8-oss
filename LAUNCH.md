@@ -48,7 +48,7 @@ Built with Next.js App Router, TypeScript, Tailwind CSS, and SQLite (`better-sql
 
 Free forever to self-host (AGPL-3.0). Managed Cloud Pro ($19/mo) for white-label & custom domains.
 
-GitHub: https://github.com/jh1nresh/r8
+GitHub: https://github.com/jh1nresh/r8-oss
 
 ---
 
@@ -60,7 +60,7 @@ Show HN: r8 – Open-source Senja / Testimonial.to alternative (Wall of Love + f
 **Body:**
 Hi HN,
 
-I built **r8** (https://github.com/jh1nresh/r8), an open-source, self-hostable alternative to Senja ($29–$59/mo) and Testimonial.to ($50–$70/mo).
+I built **r8** (https://github.com/jh1nresh/r8-oss), an open-source, self-hostable alternative to Senja ($29–$59/mo) and Testimonial.to ($50–$70/mo).
 
 I got tired of paying ~$60/month to collect customer testimonials and render a masonry grid on a marketing site, so I built a lightweight Next.js + SQLite app you can run in a single Docker container.
 
@@ -89,7 +89,7 @@ If you run a SaaS, agency, or indie product, you've probably seen tools like Sen
 
 I built **r8** so you can self-host the entire thing on a $4 VPS, Coolify, or homelab in under a minute.
 
-**Repo:** https://github.com/jh1nresh/r8 (AGPL-3.0)
+**Repo:** https://github.com/jh1nresh/r8-oss (AGPL-3.0)
 
 **What it includes:**
 - **1-command Docker setup:** `docker compose up -d` — uses SQLite out of the box with persistent volumes (`data/` and `uploads/`), plus an optional `--profile postgres` setup.

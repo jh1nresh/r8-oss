@@ -26,8 +26,8 @@
 ### Option A: Local Development (Node 22, zero-config SQLite)
 
 ```bash
-git clone https://github.com/jh1nresh/r8.git
-cd r8
+git clone https://github.com/jh1nresh/r8-oss.git
+cd r8-oss
 npm install
 npm run dev
 ```
