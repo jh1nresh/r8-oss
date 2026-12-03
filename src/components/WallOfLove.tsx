@@ -7,10 +7,10 @@ import {
   ExternalLink,
   Play,
   Quote,
-  Sparkles,
   Volume2,
 } from "lucide-react";
 import type { Testimonial, TestimonialSource, WidgetLayout, WidgetTheme } from "@/lib/types";
+import { BrandMark } from "./BrandMark";
 import { StarRating } from "./StarRating";
 
 interface WallOfLoveProps {
@@ -26,23 +26,24 @@ interface WallOfLoveProps {
   columns?: 2 | 3;
 }
 
-const AVATAR_TONES = [
-  "bg-[#FDECE8] text-[#B8321A]",
-  "bg-[#E6F4F1] text-[#0F766E]",
-  "bg-[#EEF2FF] text-[#3730A3]",
-  "bg-[#FEF3C7] text-[#92400E]",
-  "bg-[#F3E8FF] text-[#6B21A8]",
-  "bg-[#E0F2FE] text-[#0369A1]",
+// Rich warm editorial portrait swatches — carrying the only color in the gallery
+export const AVATAR_TONES = [
+  "bg-[#C26243] text-[#FAFAFA]",
+  "bg-[#3B6E5C] text-[#FAFAFA]",
+  "bg-[#9A6B32] text-[#FAFAFA]",
+  "bg-[#4A5D7E] text-[#FAFAFA]",
+  "bg-[#7D4E57] text-[#FAFAFA]",
+  "bg-[#5A6B47] text-[#FAFAFA]",
 ];
 
-function getInitials(name: string): string {
+export function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-function toneForName(name: string): string {
+export function toneForName(name: string): string {
   let hash = 0;
   for (let i = 0; i < name.length; i++) {
     hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
@@ -50,69 +51,59 @@ function toneForName(name: string): string {
   return AVATAR_TONES[hash % AVATAR_TONES.length];
 }
 
-function formatDate(iso: string): string {
+export function formatShortDate(iso: string): string {
   try {
     return new Intl.DateTimeFormat("en-US", {
       month: "short",
       day: "numeric",
-      year: "numeric",
     }).format(new Date(iso));
   } catch {
     return "";
   }
 }
 
-function SourcePill({
-  source,
-  dark,
-}: {
-  source: TestimonialSource;
-  dark: boolean;
-}) {
-  const styles = dark
-    ? "bg-white/[0.06] text-[#B8B4AC] border-white/[0.08]"
-    : "bg-[#F4F2ED] text-[#5C5852] border-[#141210]/[0.07]";
-
-  const labels: Record<TestimonialSource, string> = {
-    x: "X",
-    linkedin: "LinkedIn",
-    producthunt: "Product Hunt",
-    form: "Verified",
-    manual: "Customer",
-  };
-
-  return (
-    <span
-      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium tracking-tight ${styles}`}
-    >
-      {source === "x" && <span className="font-bold">𝕏</span>}
-      {source === "linkedin" && <span className="font-bold text-[#0A66C2]">in</span>}
-      {source === "producthunt" && (
-        <span className="font-bold text-[#DA552F]">P</span>
-      )}
-      {source === "form" && (
-        <span className="h-1.5 w-1.5 rounded-full bg-[#15803D]" />
-      )}
-      {source !== "x" && <span>{labels[source]}</span>}
-    </span>
-  );
+export function sourceLabel(source: TestimonialSource): string {
+  switch (source) {
+    case "x":
+      return "X";
+    case "linkedin":
+      return "LinkedIn";
+    case "producthunt":
+      return "Product Hunt";
+    case "form":
+      return "Direct";
+    case "manual":
+      return "Customer";
+  }
 }
 
-function AuthorAvatar({ item }: { item: Testimonial }) {
+export function AuthorAvatar({
+  item,
+  size = 36,
+}: {
+  item: Pick<Testimonial, "authorName" | "authorAvatarUrl">;
+  size?: 32 | 36 | 40;
+}) {
+  const dimClass =
+    size === 40 ? "h-10 w-10 text-[13px]" : size === 32 ? "h-8 w-8 text-[12px]" : "h-9 w-9 text-[12px]";
+
   if (item.authorAvatarUrl) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={item.authorAvatarUrl}
         alt={item.authorName}
-        className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-black/10"
+        className={`${dimClass} shrink-0 rounded-full object-cover ring-1 ring-[#171717]/[0.08]`}
         loading="lazy"
       />
     );
   }
+
   return (
     <div
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold tracking-tight ${toneForName(item.authorName)}`}
+      className={`flex ${dimClass} shrink-0 items-center justify-center rounded-full font-medium ${toneForName(
+        item.authorName
+      )}`}
       aria-hidden="true"
     >
       {getInitials(item.authorName)}
@@ -138,80 +129,86 @@ function TestimonialCard({
   fixedWidth?: boolean;
 }) {
   const cardSurface = dark
-    ? "bg-[#141417] border-white/[0.08] text-[#F5F3EE] hover:border-white/[0.16]"
-    : "bg-white border-[#141210]/[0.08] text-[#141210] hover:border-[#141210]/[0.16] shadow-[0_1px_2px_rgba(20,18,16,0.03),0_8px_24px_rgba(20,18,16,0.03)]";
+    ? "bg-[#19191B] border-[#EDEDED]/[0.08] text-[#EDEDED] hover:border-[#EDEDED]/[0.16]"
+    : "bg-white border-[#171717]/[0.08] text-[#171717] hover:border-[#171717]/[0.16] shadow-[0_1px_2px_rgba(0,0,0,0.04)]";
 
-  const mutedText = dark ? "text-[#9A968E]" : "text-[#6A655D]";
-  const quoteText = dark ? "text-[#E9E6DF]" : "text-[#26231F]";
+  const secondaryText = dark ? "text-[#A1A1A6]" : "text-[#525252]";
+  const mutedText = dark ? "text-[#85858B]" : "text-[#737373]";
+  const quoteText = dark ? "text-[#EDEDED]" : "text-[#171717]";
+  const hairline = dark ? "border-[#EDEDED]/[0.08]" : "border-[#171717]/[0.08]";
+
+  const authorMeta = [item.authorRole, item.authorCompany].filter(Boolean).join(", ");
+  const dateText = showDates ? formatShortDate(item.createdAt) : "";
+  const footerMeta = [sourceLabel(item.source), dateText].filter(Boolean).join(" · ");
 
   return (
     <article
       style={{ borderRadius: `${radius}px` }}
-      className={`group flex flex-col justify-between border p-5 transition-all duration-200 ${cardSurface} ${
-        fixedWidth ? "w-[330px] shrink-0 sm:w-[360px]" : "w-full break-inside-avoid"
+      className={`flex flex-col justify-between border p-6 transition-colors duration-150 ${cardSurface} ${
+        fixedWidth ? "w-[336px] shrink-0 sm:w-[360px]" : "w-full break-inside-avoid"
       }`}
     >
       <div>
-        <div className="mb-3.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            {showRatings ? (
-              <StarRating rating={item.rating} size={14} />
-            ) : (
-              <Quote size={16} style={{ color: accentColor }} />
-            )}
-            {item.featured && (
-              <span
-                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider"
-                style={{
-                  backgroundColor: `${accentColor}18`,
-                  color: accentColor,
-                }}
-              >
-                <Sparkles size={10} />
-                Featured
-              </span>
-            )}
-          </div>
-          <SourcePill source={item.source} dark={dark} />
+        <div className="mb-4 flex items-center justify-between gap-2">
+          {showRatings ? (
+            <StarRating rating={item.rating} size={16} dark={dark} />
+          ) : (
+            <Quote size={16} strokeWidth={1.5} className={mutedText} />
+          )}
         </div>
 
-        <p className={`text-[14.5px] leading-[1.65] whitespace-pre-line ${quoteText}`}>
-          “{item.quote}”
-        </p>
+        <div
+          style={item.featured ? { borderLeftColor: accentColor } : undefined}
+          className={item.featured ? "border-l-2 pl-4" : ""}
+        >
+          <p className={`text-[15px] leading-[1.6] whitespace-pre-line ${quoteText}`}>
+            “{item.quote}”
+          </p>
+        </div>
 
         {item.mediaUrl && item.mediaType === "video" && (
-          <div className="mt-3.5 overflow-hidden rounded-xl border border-black/10 bg-black/5">
+          <div
+            style={{ borderRadius: `${Math.max(4, radius - 4)}px` }}
+            className={`mt-4 overflow-hidden border ${hairline}`}
+          >
             {item.mediaUrl.startsWith("/api/uploads/") ||
             /\.(mp4|webm|mov)(\?.*)?$/i.test(item.mediaUrl) ? (
               <video
                 src={item.mediaUrl}
                 controls
                 preload="metadata"
-                className="max-h-52 w-full bg-black object-cover"
+                className="max-h-52 w-full bg-[#141415] object-cover"
               />
             ) : (
               <a
                 href={item.mediaUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`flex items-center justify-between px-3.5 py-2.5 text-xs font-medium transition-colors ${
-                  dark ? "bg-white/5 hover:bg-white/10" : "bg-[#F7F5F0] hover:bg-[#EFECE4]"
+                className={`flex items-center justify-between px-4 py-3 text-[13px] font-medium transition-colors duration-150 ${
+                  dark
+                    ? "bg-[#232325] text-[#EDEDED] hover:bg-[#2C2C30]"
+                    : "bg-[#F4F4F5] text-[#171717] hover:bg-[#E4E4E7]"
                 }`}
               >
                 <span className="inline-flex items-center gap-2">
-                  <Play size={13} style={{ color: accentColor }} />
-                  Watch customer video clip
+                  <Play size={16} strokeWidth={1.5} className={secondaryText} />
+                  Watch video clip
                 </span>
-                <ExternalLink size={12} className={mutedText} />
+                <ExternalLink size={16} strokeWidth={1.5} className={mutedText} />
               </a>
             )}
           </div>
         )}
 
         {item.mediaUrl && item.mediaType === "audio" && (
-          <div className="mt-3.5 rounded-xl border border-black/10 bg-black/5 p-2.5">
-            <div className={`mb-1.5 flex items-center gap-1.5 text-[11px] font-medium ${mutedText}`}>
-              <Volume2 size={12} style={{ color: accentColor }} />
+          <div
+            style={{ borderRadius: `${Math.max(4, radius - 4)}px` }}
+            className={`mt-4 border p-3 ${hairline} ${
+              dark ? "bg-[#232325]" : "bg-[#F4F4F5]"
+            }`}
+          >
+            <div className={`mb-2 flex items-center gap-2 text-[12px] ${mutedText}`}>
+              <Volume2 size={16} strokeWidth={1.5} />
               Voice note
             </div>
             <audio src={item.mediaUrl} controls className="h-8 w-full" preload="metadata" />
@@ -219,40 +216,37 @@ function TestimonialCard({
         )}
       </div>
 
-      <div className="mt-5 flex items-center justify-between gap-3 border-t border-current/[0.06] pt-3.5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <AuthorAvatar item={item} />
+      <div className={`mt-5 flex items-center justify-between gap-3 border-t pt-4 ${hairline}`}>
+        <div className="flex min-w-0 items-center gap-3">
+          <AuthorAvatar item={item} size={36} />
           <div className="min-w-0">
-            <div className="truncate text-[13.5px] font-semibold tracking-tight">
+            <div className="truncate text-[14px] font-medium leading-[20px]">
               {item.authorName}
             </div>
-            <div className={`truncate text-xs ${mutedText}`}>
-              {[item.authorRole, item.authorCompany].filter(Boolean).join(" · ") ||
-                item.authorHandle ||
-                "Verified customer"}
+            <div className={`truncate text-[13px] leading-[18px] ${secondaryText}`}>
+              {authorMeta || item.authorHandle || "Customer"}
             </div>
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          {showDates && (
-            <time
-              dateTime={item.createdAt}
-              className={`font-mono-code text-[11px] ${mutedText}`}
-            >
-              {formatDate(item.createdAt)}
-            </time>
-          )}
-          {item.sourceUrl && (
+        <div className="shrink-0 text-right">
+          {item.sourceUrl ? (
             <a
               href={item.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className={`inline-flex items-center gap-1 text-[11px] transition-colors hover:underline ${mutedText}`}
+              className={`font-mono-code inline-flex items-center gap-1 text-[12px] leading-[16px] tabular-nums transition-colors duration-150 ${mutedText} ${
+                dark ? "hover:text-[#EDEDED]" : "hover:text-[#171717]"
+              }`}
             >
-              Source
-              <ExternalLink size={10} />
+              {footerMeta}
             </a>
+          ) : (
+            <span
+              className={`font-mono-code text-[12px] leading-[16px] tabular-nums ${mutedText}`}
+            >
+              {footerMeta}
+            </span>
           )}
         </div>
       </div>
@@ -260,25 +254,20 @@ function TestimonialCard({
   );
 }
 
-function ViralBadge({ dark, accentColor }: { dark: boolean; accentColor: string }) {
+function ViralBadge({ dark }: { dark: boolean }) {
   return (
-    <div className="mt-5 flex justify-center">
+    <div className="mt-6 flex justify-center">
       <a
         href="/"
         target="_blank"
         rel="noopener noreferrer"
-        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition-opacity hover:opacity-100 opacity-85 ${
+        className={`inline-flex items-center gap-2 text-[12px] transition-colors duration-150 ${
           dark
-            ? "border-white/10 bg-white/[0.04] text-[#A8A49C]"
-            : "border-[#141210]/10 bg-white text-[#5C5852]"
+            ? "text-[#85858B] hover:text-[#EDEDED]"
+            : "text-[#737373] hover:text-[#171717]"
         }`}
       >
-        <span
-          className="inline-flex h-4 w-4 items-center justify-center rounded-[5px] font-mono-code text-[9px] font-bold text-white"
-          style={{ backgroundColor: accentColor }}
-        >
-          r8
-        </span>
+        <BrandMark size={16} dark={dark} />
         <span>Collected with r8</span>
       </a>
     </div>
@@ -289,8 +278,8 @@ export function WallOfLove({
   testimonials,
   layout,
   theme = "light",
-  accentColor = "#E5482E",
-  radius = 16,
+  accentColor = "#1D4ED8",
+  radius = 12,
   showRatings = true,
   showDates = true,
   showBadge = true,
@@ -314,66 +303,70 @@ export function WallOfLove({
   if (safeTestimonials.length === 0) {
     return (
       <div
-        className={`rounded-2xl border border-dashed p-10 text-center ${
+        style={{ borderRadius: `${radius}px` }}
+        className={`border border-dashed p-12 text-center ${
           dark
-            ? "border-white/15 bg-[#141417] text-[#9A968E]"
-            : "border-[#141210]/15 bg-white text-[#6A655D]"
+            ? "border-[#EDEDED]/15 bg-[#19191B] text-[#85858B]"
+            : "border-[#171717]/15 bg-white text-[#737373]"
         }`}
       >
-        <p className="text-sm font-medium">No approved testimonials yet.</p>
-        <p className="mt-1 text-xs opacity-75">
-          Approve your first quote in the dashboard to populate this Wall of Love.
+        <p className="text-[14px] font-medium">No approved testimonials yet</p>
+        <p className="mt-2 text-[13px]">
+          Approve a quote in the dashboard to populate this Wall of Love
         </p>
       </div>
     );
   }
 
-  // 1. Minimal Compact Social Proof Pill
+  // 1. Compact Social Proof Badge
   if (layout === "badge") {
     const previewAvatars = safeTestimonials.slice(0, 4);
     return (
-      <div className="flex flex-col items-center justify-center py-2">
+      <div className="flex flex-col items-center justify-center py-4">
         <div
-          style={{ borderRadius: `${Math.min(radius + 20, 999)}px` }}
-          className={`inline-flex flex-wrap items-center gap-3.5 border px-4 py-2.5 shadow-sm ${
+          style={{ borderRadius: `${radius}px` }}
+          className={`inline-flex flex-wrap items-center gap-4 border px-5 py-3 ${
             dark
-              ? "border-white/10 bg-[#141417] text-[#F5F3EE]"
-              : "border-[#141210]/10 bg-white text-[#141210]"
+              ? "border-[#EDEDED]/[0.08] bg-[#19191B] text-[#EDEDED]"
+              : "border-[#171717]/[0.08] bg-white text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
           }`}
         >
           <div className="flex -space-x-2">
             {previewAvatars.map((item) => (
               <div
                 key={item.id}
-                className={`flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-semibold ring-2 ${
-                  dark ? "ring-[#141417]" : "ring-white"
+                className={`flex h-8 w-8 items-center justify-center rounded-full text-[12px] font-medium ring-2 ${
+                  dark ? "ring-[#19191B]" : "ring-white"
                 } ${toneForName(item.authorName)}`}
               >
                 {getInitials(item.authorName)}
               </div>
             ))}
           </div>
-          <div className="flex flex-col">
-            <div className="flex items-center gap-1.5">
-              {showRatings && <StarRating rating={Math.round(avgRating)} size={13} />}
-              <span className="font-mono-code text-xs font-semibold">
-                {avgRating.toFixed(1)}/5
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-2">
+              {showRatings && (
+                <StarRating rating={Math.round(avgRating)} size={16} dark={dark} />
+              )}
+              <span className="font-mono-code text-[12px] font-medium tabular-nums">
+                {avgRating.toFixed(1)} / 5
               </span>
             </div>
             <span
-              className={`text-xs ${dark ? "text-[#A8A49C]" : "text-[#5C5852]"}`}
+              className={`text-[13px] tabular-nums ${
+                dark ? "text-[#A1A1A6]" : "text-[#525252]"
+              }`}
             >
-              Loved by <strong className="font-semibold">{safeTestimonials.length}</strong>{" "}
-              verified {projectName} customers
+              {safeTestimonials.length} customer reviews for {projectName}
             </span>
           </div>
         </div>
-        {showBadge && <ViralBadge dark={dark} accentColor={accentColor} />}
+        {showBadge && <ViralBadge dark={dark} />}
       </div>
     );
   }
 
-  // 2. Single Spotlight Carousel
+  // 2. Single Spotlight Switcher
   if (layout === "carousel") {
     const activeIndex = spotlightIndex % safeTestimonials.length;
     const current = safeTestimonials[activeIndex];
@@ -384,47 +377,71 @@ export function WallOfLove({
     const next = () =>
       setSpotlightIndex((i) => (i + 1) % safeTestimonials.length);
 
+    const metaParts = [
+      sourceLabel(current.source),
+      showDates ? formatShortDate(current.createdAt) : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
     return (
       <div className="mx-auto max-w-3xl">
         <div
           style={{ borderRadius: `${radius}px` }}
-          className={`relative overflow-hidden border p-7 sm:p-10 ${
+          className={`border p-6 sm:p-10 ${
             dark
-              ? "border-white/10 bg-[#141417] text-[#F5F3EE]"
-              : "border-[#141210]/10 bg-white text-[#141210] shadow-[0_8px_32px_rgba(20,18,16,0.05)]"
+              ? "border-[#EDEDED]/[0.08] bg-[#19191B] text-[#EDEDED]"
+              : "border-[#171717]/[0.08] bg-white text-[#171717] shadow-[0_8px_24px_rgba(0,0,0,0.06)]"
           }`}
         >
-          <div className="mb-6 flex items-center justify-between gap-3">
+          <div className="mb-6 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              {showRatings && <StarRating rating={current.rating} size={16} />}
-              <SourcePill source={current.source} dark={dark} />
+              {showRatings && (
+                <StarRating rating={current.rating} size={16} dark={dark} />
+              )}
+              <span
+                className={`font-mono-code text-[12px] ${
+                  dark ? "text-[#85858B]" : "text-[#737373]"
+                }`}
+              >
+                {metaParts}
+              </span>
             </div>
             <span
-              className={`font-mono-code text-xs ${
-                dark ? "text-[#8E8A82]" : "text-[#7A746B]"
+              className={`font-mono-code text-[12px] tabular-nums ${
+                dark ? "text-[#85858B]" : "text-[#737373]"
               }`}
             >
-              {String(activeIndex + 1).padStart(2, "0")} /{" "}
-              {String(safeTestimonials.length).padStart(2, "0")}
+              {activeIndex + 1} / {safeTestimonials.length}
             </span>
           </div>
 
-          <blockquote className="font-display text-2xl leading-[1.35] tracking-tight sm:text-[32px]">
+          <blockquote
+            style={current.featured ? { borderLeftColor: accentColor } : undefined}
+            className={`text-[20px] font-normal leading-[1.45] sm:text-[24px] ${
+              current.featured ? "border-l-2 pl-5" : ""
+            }`}
+          >
             “{current.quote}”
           </blockquote>
 
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-current/[0.08] pt-6">
+          <div
+            className={`mt-8 flex flex-wrap items-center justify-between gap-4 border-t pt-6 ${
+              dark ? "border-[#EDEDED]/[0.08]" : "border-[#171717]/[0.08]"
+            }`}
+          >
             <div className="flex items-center gap-3">
-              <AuthorAvatar item={current} />
+              <AuthorAvatar item={current} size={40} />
               <div>
-                <div className="text-sm font-semibold">{current.authorName}</div>
+                <div className="text-[14px] font-medium">{current.authorName}</div>
                 <div
-                  className={`text-xs ${dark ? "text-[#9A968E]" : "text-[#6A655D]"}`}
+                  className={`text-[13px] ${
+                    dark ? "text-[#A1A1A6]" : "text-[#525252]"
+                  }`}
                 >
                   {[current.authorRole, current.authorCompany]
                     .filter(Boolean)
-                    .join(" · ") || current.authorHandle}
-                  {showDates ? ` · ${formatDate(current.createdAt)}` : ""}
+                    .join(", ") || current.authorHandle}
                 </div>
               </div>
             </div>
@@ -434,48 +451,27 @@ export function WallOfLove({
                 type="button"
                 onClick={prev}
                 aria-label="Previous testimonial"
-                className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors ${
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-[8px] border transition-colors duration-150 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
                   dark
-                    ? "border-white/15 hover:bg-white/10"
-                    : "border-[#141210]/12 hover:bg-[#F4F2ED]"
+                    ? "border-[#EDEDED]/[0.12] bg-[#232325] text-[#EDEDED] hover:bg-[#2C2C30]"
+                    : "border-[#171717]/[0.12] bg-[#FAFAFA] text-[#171717] hover:bg-[#F4F4F5]"
                 }`}
               >
-                <ArrowLeft size={15} />
+                <ArrowLeft size={16} strokeWidth={1.5} />
               </button>
               <button
                 type="button"
                 onClick={next}
                 aria-label="Next testimonial"
                 style={{ backgroundColor: accentColor }}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-white transition-opacity hover:opacity-90"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] text-white transition-opacity duration-150 hover:opacity-90 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
               >
-                <ArrowRight size={15} />
+                <ArrowRight size={16} strokeWidth={1.5} />
               </button>
             </div>
           </div>
-
-          <div className="mt-5 flex items-center justify-center gap-1.5">
-            {safeTestimonials.map((item, idx) => (
-              <button
-                key={item.id}
-                type="button"
-                aria-label={`Show testimonial ${idx + 1}`}
-                onClick={() => setSpotlightIndex(idx)}
-                style={{
-                  backgroundColor: idx === activeIndex ? accentColor : undefined,
-                }}
-                className={`h-1.5 rounded-full transition-all ${
-                  idx === activeIndex
-                    ? "w-6"
-                    : dark
-                    ? "w-1.5 bg-white/20 hover:bg-white/40"
-                    : "w-1.5 bg-[#141210]/15 hover:bg-[#141210]/30"
-                }`}
-              />
-            ))}
-          </div>
         </div>
-        {showBadge && <ViralBadge dark={dark} accentColor={accentColor} />}
+        {showBadge && <ViralBadge dark={dark} />}
       </div>
     );
   }
@@ -509,7 +505,7 @@ export function WallOfLove({
             ))}
           </div>
         </div>
-        {showBadge && <ViralBadge dark={dark} accentColor={accentColor} />}
+        {showBadge && <ViralBadge dark={dark} />}
       </div>
     );
   }
@@ -519,6 +515,7 @@ export function WallOfLove({
     columns === 2
       ? "columns-1 gap-4 space-y-4 sm:columns-2"
       : "columns-1 gap-4 space-y-4 md:columns-2 lg:columns-3";
+
   return (
     <div>
       <div className={columnClasses}>
@@ -534,7 +531,7 @@ export function WallOfLove({
           />
         ))}
       </div>
-      {showBadge && <ViralBadge dark={dark} accentColor={accentColor} />}
+      {showBadge && <ViralBadge dark={dark} />}
     </div>
   );
 }

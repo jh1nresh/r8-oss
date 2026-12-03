@@ -16,8 +16,8 @@
 
   var layout = script.getAttribute("data-layout") || "masonry";
   var theme = script.getAttribute("data-theme") || "light";
-  var accent = script.getAttribute("data-accent") || "#E5482E";
-  var radius = script.getAttribute("data-radius") || "16";
+  var accent = script.getAttribute("data-accent") || "#1D4ED8";
+  var radius = script.getAttribute("data-radius") || "12";
   var ratings = script.getAttribute("data-ratings") || "true";
   var dates = script.getAttribute("data-dates") || "true";
   var featured = script.getAttribute("data-featured") || "false";

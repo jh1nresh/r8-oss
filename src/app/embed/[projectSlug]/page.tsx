@@ -43,8 +43,12 @@ export default async function EmbedPage({
 
   const layout = sanitizeWidgetLayout(pickParam(query.layout));
   const theme = sanitizeWidgetTheme(pickParam(query.theme));
-  const accent = sanitizeHexColor(pickParam(query.accent), data.project.accentColor);
-  const radius = clampRadius(pickParam(query.radius), 16);
+  const projectDefaultAccent =
+    data.project.accentColor.toUpperCase() === "#E5482E"
+      ? "#1D4ED8"
+      : data.project.accentColor;
+  const accent = sanitizeHexColor(pickParam(query.accent), projectDefaultAccent);
+  const radius = clampRadius(pickParam(query.radius), 12);
   const showRatings = pickParam(query.ratings) !== "false";
   const showDates = pickParam(query.dates) !== "false";
   const embedId = pickParam(query.embedId);
@@ -58,7 +62,7 @@ export default async function EmbedPage({
   return (
     <main
       className={`min-h-screen w-full p-4 sm:p-6 ${
-        dark ? "bg-[#0B0B0D] text-[#F5F3EE]" : "bg-[#FAF9F6] text-[#141210]"
+        dark ? "bg-[#141415] text-[#EDEDED]" : "bg-[#FAFAFA] text-[#171717]"
       }`}
     >
       <EmbedResizer embedId={embedId}>

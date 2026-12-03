@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Archive,
+  Award,
+  Bookmark,
   Check,
   CheckCircle2,
   ClipboardCopy,
@@ -11,6 +13,7 @@ import {
   ExternalLink,
   FileText,
   GalleryHorizontalEnd,
+  Home,
   Inbox,
   LayoutGrid,
   Loader2,
@@ -18,12 +21,11 @@ import {
   Moon,
   Pencil,
   Plus,
+  Quote,
   Search,
   Share2,
   Sliders,
-  Sparkles,
   Sun,
-  Tag,
   Trash2,
   X,
 } from "lucide-react";
@@ -37,8 +39,14 @@ import type {
   WidgetLayout,
   WidgetTheme,
 } from "@/lib/types";
+import { BrandMark } from "./BrandMark";
 import { StarRating } from "./StarRating";
-import { WallOfLove } from "./WallOfLove";
+import {
+  AuthorAvatar,
+  WallOfLove,
+  formatShortDate,
+  sourceLabel,
+} from "./WallOfLove";
 
 type DashboardTab = "inbox" | "studio" | "import" | "forms";
 
@@ -50,7 +58,23 @@ interface DashboardClientProps {
   initialTab?: DashboardTab;
 }
 
-const ACCENT_SWATCHES = ["#E5482E", "#0F766E", "#2563EB", "#B45309", "#141210"];
+const STUDIO_INK_SWATCHES = [
+  { label: "Ultramarine", hex: "#1D4ED8" },
+  { label: "Graphite", hex: "#171717" },
+  { label: "Slate", hex: "#334155" },
+];
+
+const TAB_TITLES: Record<DashboardTab, string> = {
+  inbox: "Moderation inbox",
+  studio: "Widget studio",
+  import: "Social import",
+  forms: "Collection forms",
+};
+
+function normalizeAccent(raw?: string): string {
+  if (!raw || raw.toUpperCase() === "#E5482E") return "#1D4ED8";
+  return raw;
+}
 
 export function DashboardClient({
   project,
@@ -60,7 +84,8 @@ export function DashboardClient({
   initialTab = "inbox",
 }: DashboardClientProps) {
   const [tab, setTab] = useState<DashboardTab>(initialTab);
-  const [testimonials, setTestimonials] = useState<Testimonial[]>(initialTestimonials);
+  const [testimonials, setTestimonials] =
+    useState<Testimonial[]>(initialTestimonials);
   const [forms, setForms] = useState<CollectionForm[]>(initialForms);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -82,8 +107,10 @@ export function DashboardClient({
   // Widget Studio state
   const [widgetLayout, setWidgetLayout] = useState<WidgetLayout>("masonry");
   const [widgetTheme, setWidgetTheme] = useState<WidgetTheme>("light");
-  const [widgetAccent, setWidgetAccent] = useState<string>(project.accentColor || "#E5482E");
-  const [widgetRadius, setWidgetRadius] = useState<number>(16);
+  const [widgetAccent, setWidgetAccent] = useState<string>(
+    normalizeAccent(project.accentColor)
+  );
+  const [widgetRadius, setWidgetRadius] = useState<number>(12);
   const [widgetShowRatings, setWidgetShowRatings] = useState<boolean>(true);
   const [widgetShowDates, setWidgetShowDates] = useState<boolean>(true);
   const [widgetFeaturedOnly, setWidgetFeaturedOnly] = useState<boolean>(false);
@@ -130,8 +157,8 @@ export function DashboardClient({
     subtitle: "",
     promptsText:
       "What problem were you trying to solve?\nWhat results have you seen since switching?",
-    thankYouMessage: "Thank you! Your testimonial has been submitted for review.",
-    accentColor: "#E5482E",
+    thankYouMessage: "Your testimonial has been submitted for review.",
+    accentColor: "#1D4ED8",
     allowVideo: true,
   });
 
@@ -147,7 +174,7 @@ export function DashboardClient({
       setTimeout(() => setCopiedKey(null), 1600);
       notify("Copied to clipboard");
     } catch {
-      notify("Copy failed — select and copy manually");
+      notify("Select and copy manually");
     }
   };
 
@@ -161,9 +188,18 @@ export function DashboardClient({
       approved.length > 0
         ? approved.reduce((sum, t) => sum + t.rating, 0) / approved.length
         : 5;
+
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+    const nowMs = Date.now();
+    const approvedThisWeek = approved.filter((t) => {
+      const parsed = Date.parse(t.createdAt);
+      return Number.isFinite(parsed) && nowMs - parsed <= sevenDaysMs;
+    }).length;
+
     return {
       total: testimonials.length,
       approved: approved.length,
+      approvedThisWeek,
       pending: pending.length,
       archived: archived.length,
       featured: featured.length,
@@ -181,7 +217,8 @@ export function DashboardClient({
 
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        const hay = `${t.quote} ${t.authorName} ${t.authorCompany} ${t.authorRole} ${t.tags.join(" ")}`.toLowerCase();
+        const hay =
+          `${t.quote} ${t.authorName} ${t.authorCompany} ${t.authorRole} ${t.tags.join(" ")}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -262,7 +299,7 @@ export function DashboardClient({
   const handleParseSocialUrl = async (targetUrl?: string) => {
     const urlToParse = (targetUrl ?? importUrl).trim();
     if (!urlToParse) {
-      setImportError("Paste an X/Twitter, LinkedIn, or Product Hunt URL first.");
+      setImportError("Paste an X, LinkedIn, or Product Hunt URL first");
       return;
     }
     setImportParsing(true);
@@ -291,7 +328,7 @@ export function DashboardClient({
       }));
       setImportNote(
         p.fetchedLive
-          ? "Fetched post content live! Review the card below and save."
+          ? "Post content fetched. Review the fields below and save."
           : p.note || "URL verified. Complete the quote below and save."
       );
     } catch (err) {
@@ -334,8 +371,8 @@ export function DashboardClient({
       setImportNote(null);
       notify(
         status === "approved"
-          ? "Imported & published to Wall of Love"
-          : "Imported into Pending Inbox"
+          ? "Imported and published to Wall of Love"
+          : "Saved to pending inbox"
       );
       setTab("inbox");
     } catch (err) {
@@ -355,7 +392,7 @@ export function DashboardClient({
       subtitle: form.subtitle,
       promptsText: form.prompts.join("\n"),
       thankYouMessage: form.thankYouMessage,
-      accentColor: form.accentColor,
+      accentColor: normalizeAccent(form.accentColor),
       allowVideo: form.allowVideo,
     });
   };
@@ -369,8 +406,8 @@ export function DashboardClient({
       subtitle: "",
       promptsText:
         "What problem were you trying to solve?\nWhat results have you seen since switching?",
-      thankYouMessage: "Thank you! Your testimonial has been submitted for review.",
-      accentColor: "#E5482E",
+      thankYouMessage: "Your testimonial has been submitted for review.",
+      accentColor: "#1D4ED8",
       allowVideo: true,
     });
   };
@@ -454,7 +491,9 @@ export function DashboardClient({
   const effectiveHideBadge =
     entitlements.features.remove_badge && widgetHideBadge;
   const originPlaceholder =
-    typeof window !== "undefined" ? window.location.origin : "http://localhost:3102";
+    typeof window !== "undefined"
+      ? window.location.origin
+      : "http://localhost:3102";
 
   const scriptSnippet = `<script src="${originPlaceholder}/widget.js" data-project="${project.slug}" data-layout="${widgetLayout}" data-theme="${widgetTheme}" data-accent="${widgetAccent}" data-radius="${widgetRadius}" data-ratings="${widgetShowRatings}" data-dates="${widgetShowDates}"${
     widgetFeaturedOnly ? ' data-featured="true"' : ""
@@ -466,44 +505,49 @@ export function DashboardClient({
 
   const iframeSnippet = `<iframe src="${originPlaceholder}${embedPath}" width="100%" height="560" frameborder="0" loading="lazy" title="Wall of Love powered by r8"></iframe>`;
 
-  return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#141210]">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#141210]/[0.08] bg-[#FAF9F6]/92 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <Link href="/" className="flex items-center gap-2">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#E5482E] font-mono-code text-sm font-bold text-white">
-                r8
-              </span>
-              <span className="text-sm font-bold tracking-tight">Workspace</span>
-            </Link>
-            <span className="text-[#141210]/20">/</span>
-            <span className="font-mono-code text-xs font-medium text-[#5C5852]">
-              {project.slug}
-            </span>
-            <span className="rounded-full border border-[#141210]/10 bg-white px-2 py-0.5 font-mono-code text-[10px] font-semibold uppercase text-[#5C5852]">
-              {entitlements.tier}
-            </span>
-          </div>
+  const navItems: {
+    id: DashboardTab;
+    label: string;
+    icon: typeof Inbox;
+    count?: number;
+  }[] = [
+    {
+      id: "inbox",
+      label: "Inbox",
+      icon: Inbox,
+      count: stats.pending > 0 ? stats.pending : undefined,
+    },
+    { id: "studio", label: "Widget studio", icon: Sliders },
+    { id: "import", label: "Social import", icon: Share2 },
+    { id: "forms", label: "Forms", icon: FileText, count: forms.length },
+  ];
 
-          {/* Primary Navigation Tabs */}
+  return (
+    <div className="min-h-screen bg-[#FAFAFA] text-[#171717] lg:flex">
+      {/* 248px Left App Sidebar */}
+      <aside className="flex w-full shrink-0 flex-col border-b border-[#171717]/[0.08] bg-[#FAFAFA] lg:sticky lg:top-0 lg:h-screen lg:w-[248px] lg:border-b-0 lg:border-r">
+        {/* Brand Row */}
+        <div className="flex h-16 items-center justify-between border-b border-[#171717]/[0.08] px-4">
+          <Link href="/" className="flex items-center gap-3">
+            <BrandMark size={24} />
+            <span className="text-[16px] font-medium leading-none text-[#171717]">
+              r8
+            </span>
+          </Link>
+          <span className="font-mono-code text-[12px] text-[#737373]">
+            {project.slug}
+          </span>
+        </div>
+
+        {/* Navigation Groups */}
+        <div className="flex-1 overflow-y-auto p-4">
+          <div className="px-2 pb-2 text-[12px] text-[#737373]">Workspace</div>
           <nav
-            className="flex flex-wrap items-center gap-1 rounded-xl border border-[#141210]/[0.08] bg-white p-1"
+            className="flex flex-row gap-1 overflow-x-auto lg:flex-col"
             role="tablist"
             aria-label="Dashboard sections"
           >
-            {[
-              {
-                id: "inbox" as const,
-                label: "Inbox",
-                icon: Inbox,
-                badge: stats.pending > 0 ? stats.pending : undefined,
-              },
-              { id: "studio" as const, label: "Widget Studio", icon: Sliders },
-              { id: "import" as const, label: "Social Import", icon: Share2 },
-              { id: "forms" as const, label: "Forms", icon: FileText },
-            ].map((item) => {
+            {navItems.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
               return (
@@ -513,23 +557,25 @@ export function DashboardClient({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setTab(item.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`flex h-9 shrink-0 items-center justify-between gap-2 rounded-[8px] px-2 text-[14px] transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
                     active
-                      ? "bg-[#141210] text-white"
-                      : "text-[#5C5852] hover:bg-[#F4F2ED] hover:text-[#141210]"
+                      ? "border border-[#171717]/[0.08] bg-white font-medium text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+                      : "border border-transparent text-[#525252] hover:bg-[#F4F4F5] hover:text-[#171717]"
                   }`}
                 >
-                  <Icon size={13} />
-                  <span>{item.label}</span>
-                  {item.badge !== undefined && (
-                    <span
-                      className={`rounded-full px-1.5 py-0.2 font-mono-code text-[10px] ${
-                        active
-                          ? "bg-[#E5482E] text-white"
-                          : "bg-[#FEF3C7] text-[#92400E]"
-                      }`}
-                    >
-                      {item.badge}
+                  <span className="flex items-center gap-2">
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                      <Icon
+                        size={16}
+                        strokeWidth={1.5}
+                        className={active ? "text-[#171717]" : "text-[#737373]"}
+                      />
+                    </span>
+                    <span>{item.label}</span>
+                  </span>
+                  {item.count !== undefined && (
+                    <span className="font-mono-code text-[12px] tabular-nums text-[#737373]">
+                      {item.count}
                     </span>
                   )}
                 </button>
@@ -537,1152 +583,1332 @@ export function DashboardClient({
             })}
           </nav>
 
-          <div className="flex items-center gap-2">
+          {/* Secondary Public Views */}
+          <div className="mt-6 hidden px-2 pb-2 text-[12px] text-[#737373] lg:block">
+            Public views
+          </div>
+          <div className="hidden flex-col gap-1 lg:flex">
             <Link
               href="/collect/demo"
-              className="inline-flex items-center gap-1 rounded-xl border border-[#141210]/12 bg-white px-3 py-1.5 text-xs font-semibold text-[#141210] hover:bg-[#F4F2ED]"
+              className="flex h-9 items-center justify-between rounded-[8px] px-2 text-[14px] text-[#525252] transition-colors duration-150 hover:bg-[#F4F4F5] hover:text-[#171717]"
             >
-              Collect Form
-              <ExternalLink size={11} />
+              <span className="flex items-center gap-2">
+                <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                  <ExternalLink size={16} strokeWidth={1.5} className="text-[#737373]" />
+                </span>
+                <span>Collection form</span>
+              </span>
             </Link>
             <Link
               href={embedPath}
-              className="inline-flex items-center gap-1 rounded-xl bg-[#E5482E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#CE3C24]"
+              className="flex h-9 items-center justify-between rounded-[8px] px-2 text-[14px] text-[#525252] transition-colors duration-150 hover:bg-[#F4F4F5] hover:text-[#171717]"
             >
-              Live Embed
-              <ExternalLink size={11} />
+              <span className="flex items-center gap-2">
+                <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                  <Code2 size={16} strokeWidth={1.5} className="text-[#737373]" />
+                </span>
+                <span>Standalone embed</span>
+              </span>
+            </Link>
+            <Link
+              href="/"
+              className="flex h-9 items-center justify-between rounded-[8px] px-2 text-[14px] text-[#525252] transition-colors duration-150 hover:bg-[#F4F4F5] hover:text-[#171717]"
+            >
+              <span className="flex items-center gap-2">
+                <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                  <Home size={16} strokeWidth={1.5} className="text-[#737373]" />
+                </span>
+                <span>Landing page</span>
+              </span>
             </Link>
           </div>
         </div>
-      </header>
 
-      {/* Toast Notification */}
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-[#141210] px-4 py-2.5 text-xs font-medium text-white shadow-lg">
-          <CheckCircle2 size={14} className="text-[#4ADE80]" />
-          {toast}
+        {/* Quiet License Footer */}
+        <div className="hidden border-t border-[#171717]/[0.08] px-4 py-3 lg:block">
+          <div className="font-mono-code text-[12px] text-[#737373]">
+            {entitlements.tier === "community" ? "Community" : entitlements.tier} ·
+            AGPL-3.0
+          </div>
         </div>
-      )}
+      </aside>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
-        {/* Metrics Bar */}
-        <section className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
-          {[
-            {
-              label: "Approved Live",
-              value: stats.approved,
-              tone: "text-[#15803D]",
-              sub: "Visible on widgets",
-            },
-            {
-              label: "Pending Review",
-              value: stats.pending,
-              tone: "text-[#B45309]",
-              sub: "Hidden until approved",
-            },
-            {
-              label: "Featured Quotes",
-              value: stats.featured,
-              tone: "text-[#E5482E]",
-              sub: "Pinned to top",
-            },
-            {
-              label: "Average Rating",
-              value: `${stats.avgRating.toFixed(1)}★`,
-              tone: "text-[#141210]",
-              sub: "Approved score",
-            },
-            {
-              label: "Collection Forms",
-              value: forms.length,
-              tone: "text-[#141210]",
-              sub: "Active public links",
-            },
-          ].map((m) => (
-            <div
-              key={m.label}
-              className="rounded-2xl border border-[#141210]/[0.08] bg-white px-4 py-3.5 shadow-2xs"
+      {/* Fluid Main Workspace */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#171717]/[0.08] bg-[#FAFAFA]/95 px-6 backdrop-blur-sm lg:px-8">
+          <h1 className="text-[18px] font-medium leading-[24px] text-[#171717]">
+            {TAB_TITLES[tab]}
+          </h1>
+
+          <div className="flex items-center gap-3">
+            <Link
+              href="/collect/demo"
+              className="hidden text-[13px] text-[#525252] transition-colors duration-150 hover:text-[#171717] sm:inline-block"
             >
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#7A746B]">
-                {m.label}
-              </div>
-              <div className={`font-display mt-1 text-3xl leading-none ${m.tone}`}>
-                {m.value}
-              </div>
-              <div className="mt-1 text-[11px] text-[#8C867D]">{m.sub}</div>
-            </div>
-          ))}
-        </section>
+              Open form
+            </Link>
+            <button
+              type="button"
+              onClick={() => copyText(scriptSnippet, "header-script")}
+              className="inline-flex h-[34px] items-center gap-2 rounded-[8px] bg-[#1D4ED8] px-4 text-[13px] font-medium text-white transition-colors duration-150 hover:bg-[#1E40AF] active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
+            >
+              {copiedKey === "header-script" ? (
+                <Check size={16} strokeWidth={1.5} />
+              ) : (
+                <ClipboardCopy size={16} strokeWidth={1.5} />
+              )}
+              {copiedKey === "header-script" ? "Copied" : "Copy embed"}
+            </button>
+          </div>
+        </header>
 
-        {/* ─── TAB 1: MODERATION INBOX ─────────────────────────────────────── */}
-        {tab === "inbox" && (
-          <section className="space-y-4">
-            <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#141210]/[0.08] bg-white p-3 sm:flex-row sm:items-center">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    { id: "all", label: `All (${stats.total})` },
-                    { id: "pending", label: `Pending (${stats.pending})` },
-                    { id: "approved", label: `Approved (${stats.approved})` },
-                    { id: "featured", label: `Featured (${stats.featured})` },
-                    { id: "archived", label: `Archived (${stats.archived})` },
-                  ] as const
-                ).map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => setStatusFilter(f.id)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                      statusFilter === f.id
-                        ? "bg-[#141210] text-white"
-                        : "bg-[#FAF9F6] text-[#5C5852] hover:bg-[#EFECE4]"
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="relative w-full sm:w-72">
-                <Search
-                  size={14}
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8C867D]"
-                />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search quotes, authors, tags..."
-                  className="w-full rounded-xl border border-[#141210]/12 bg-[#FAF9F6] py-1.5 pl-8 pr-3 text-xs focus:border-[#141210] focus:bg-white focus:outline-none"
-                />
-              </div>
-            </div>
-
-            {filteredTestimonials.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[#141210]/15 bg-white p-12 text-center text-sm text-[#6A655D]">
-                No testimonials match this filter.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-                {filteredTestimonials.map((item) => {
-                  const isEditing = editingId === item.id && editDraft !== null;
-                  return (
-                    <article
-                      key={item.id}
-                      className="flex flex-col justify-between rounded-2xl border border-[#141210]/[0.09] bg-white p-5 shadow-2xs"
-                    >
-                      {isEditing ? (
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold uppercase tracking-wider text-[#5C5852]">
-                              Edit Testimonial
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingId(null);
-                                setEditDraft(null);
-                              }}
-                              className="rounded-md p-1 text-[#6A655D] hover:bg-[#F4F2ED]"
-                            >
-                              <X size={14} />
-                            </button>
-                          </div>
-                          <StarRating
-                            rating={editDraft.rating}
-                            interactive
-                            size={18}
-                            onChange={(r) => setEditDraft({ ...editDraft, rating: r })}
-                          />
-                          <textarea
-                            rows={3}
-                            value={editDraft.quote}
-                            onChange={(e) =>
-                              setEditDraft({ ...editDraft, quote: e.target.value })
-                            }
-                            className="w-full rounded-xl border border-[#141210]/15 bg-[#FAF9F6] p-2.5 text-xs focus:border-[#141210] focus:bg-white focus:outline-none"
-                          />
-                          <div className="grid grid-cols-3 gap-2">
-                            <input
-                              value={editDraft.authorName}
-                              onChange={(e) =>
-                                setEditDraft({ ...editDraft, authorName: e.target.value })
-                              }
-                              placeholder="Name"
-                              className="rounded-lg border border-[#141210]/15 px-2.5 py-1.5 text-xs"
-                            />
-                            <input
-                              value={editDraft.authorRole}
-                              onChange={(e) =>
-                                setEditDraft({ ...editDraft, authorRole: e.target.value })
-                              }
-                              placeholder="Role"
-                              className="rounded-lg border border-[#141210]/15 px-2.5 py-1.5 text-xs"
-                            />
-                            <input
-                              value={editDraft.authorCompany}
-                              onChange={(e) =>
-                                setEditDraft({
-                                  ...editDraft,
-                                  authorCompany: e.target.value,
-                                })
-                              }
-                              placeholder="Company"
-                              className="rounded-lg border border-[#141210]/15 px-2.5 py-1.5 text-xs"
-                            />
-                          </div>
-                          <input
-                            value={editDraft.tags}
-                            onChange={(e) =>
-                              setEditDraft({ ...editDraft, tags: e.target.value })
-                            }
-                            placeholder="Tags (comma-separated, e.g. pricing, dx, migration)"
-                            className="w-full rounded-lg border border-[#141210]/15 px-2.5 py-1.5 text-xs"
-                          />
-                          <div className="flex justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingId(null);
-                                setEditDraft(null);
-                              }}
-                              className="rounded-lg border border-[#141210]/12 px-3 py-1.5 text-xs font-medium"
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => saveEdit(item.id)}
-                              className="rounded-lg bg-[#141210] px-3.5 py-1.5 text-xs font-semibold text-white"
-                            >
-                              Save Changes
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <>
-                          <div>
-                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex items-center gap-2">
-                                <span
-                                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
-                                    item.status === "approved"
-                                      ? "bg-[#DCFCE7] text-[#166534]"
-                                      : item.status === "pending"
-                                      ? "bg-[#FEF3C7] text-[#92400E]"
-                                      : "bg-[#F3F4F6] text-[#4B5563]"
-                                  }`}
-                                >
-                                  {item.status}
-                                </span>
-                                {item.featured && (
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-[#FDECE8] px-2 py-0.5 text-[10px] font-semibold text-[#C2361D]">
-                                    <Sparkles size={10} />
-                                    Featured
-                                  </span>
-                                )}
-                                <span className="rounded-full border border-[#141210]/10 px-2 py-0.5 font-mono-code text-[10px] text-[#6A655D]">
-                                  {item.source}
-                                </span>
-                              </div>
-                              <StarRating rating={item.rating} size={13} />
-                            </div>
-
-                            <p className="text-sm leading-relaxed text-[#26231F]">
-                              “{item.quote}”
-                            </p>
-
-                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#6A655D]">
-                              <div>
-                                <strong className="font-semibold text-[#141210]">
-                                  {item.authorName}
-                                </strong>
-                                {(item.authorRole || item.authorCompany) && (
-                                  <span>
-                                    {" "}
-                                    · {[item.authorRole, item.authorCompany]
-                                      .filter(Boolean)
-                                      .join(" at ")}
-                                  </span>
-                                )}
-                              </div>
-                              {item.tags.length > 0 && (
-                                <div className="flex flex-wrap gap-1">
-                                  {item.tags.map((tag) => (
-                                    <span
-                                      key={tag}
-                                      className="rounded-md bg-[#FAF9F6] px-1.5 py-0.5 font-mono-code text-[10px] text-[#6A655D] ring-1 ring-[#141210]/[0.07]"
-                                    >
-                                      #{tag}
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Action Bar */}
-                          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#141210]/[0.06] pt-3">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {item.status !== "approved" ? (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    patchTestimonial(
-                                      item.id,
-                                      { status: "approved" },
-                                      "Approved & live on widgets"
-                                    )
-                                  }
-                                  className="inline-flex items-center gap-1 rounded-lg bg-[#15803D] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#166534]"
-                                >
-                                  <Check size={12} />
-                                  Approve
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    patchTestimonial(
-                                      item.id,
-                                      { featured: !item.featured },
-                                      item.featured
-                                        ? "Removed from Featured"
-                                        : "Pinned as Featured"
-                                    )
-                                  }
-                                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                                    item.featured
-                                      ? "border-[#E5482E]/30 bg-[#FDECE8] text-[#B8321A]"
-                                      : "border-[#141210]/12 bg-white text-[#141210] hover:bg-[#FAF9F6]"
-                                  }`}
-                                >
-                                  <Sparkles size={12} />
-                                  {item.featured ? "Unfeature" : "Feature"}
-                                </button>
-                              )}
-
-                              {item.status !== "archived" && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    patchTestimonial(
-                                      item.id,
-                                      { status: "archived" },
-                                      "Moved to Archive"
-                                    )
-                                  }
-                                  className="inline-flex items-center gap-1 rounded-lg border border-[#141210]/12 px-2.5 py-1.5 text-xs font-medium text-[#5C5852] hover:bg-[#F4F2ED]"
-                                >
-                                  <Archive size={12} />
-                                  Archive
-                                </button>
-                              )}
-                            </div>
-
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => startEdit(item)}
-                                aria-label="Edit testimonial"
-                                className="rounded-lg p-1.5 text-[#6A655D] hover:bg-[#F4F2ED] hover:text-[#141210]"
-                              >
-                                <Pencil size={13} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => removeTestimonial(item.id)}
-                                aria-label="Delete testimonial"
-                                className="rounded-lg p-1.5 text-[#6A655D] hover:bg-[#FEF2F2] hover:text-[#DC2626]"
-                              >
-                                <Trash2 size={13} />
-                              </button>
-                            </div>
-                          </div>
-                        </>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+        {/* Toast Notification */}
+        {toast && (
+          <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-[8px] bg-[#171717] px-4 py-3 text-[13px] font-medium text-[#FAFAFA] shadow-[0_8px_24px_rgba(0,0,0,0.16)]">
+            <CheckCircle2 size={16} strokeWidth={1.5} className="text-[#4CC38A]" />
+            {toast}
+          </div>
         )}
 
-        {/* ─── TAB 2: WIDGET STUDIO ────────────────────────────────────────── */}
-        {tab === "studio" && (
-          <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Controls Column */}
-            <div className="space-y-5 rounded-3xl border border-[#141210]/[0.09] bg-white p-5 lg:col-span-4">
-              <div>
-                <h2 className="text-base font-bold tracking-tight">Widget Studio</h2>
-                <p className="mt-0.5 text-xs text-[#6A655D]">
-                  Only <strong>approved</strong> testimonials render in embeds. Pending and
-                  archived items are strictly excluded.
-                </p>
-              </div>
-
-              {/* Layout */}
-              <div>
-                <label className="mb-2 block text-[11px] font-semibold uppercase tracking-wider text-[#6A655D]">
-                  Layout
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      { id: "masonry", label: "Masonry Grid", icon: LayoutGrid },
-                      { id: "marquee", label: "Marquee", icon: GalleryHorizontalEnd },
-                      { id: "carousel", label: "Spotlight", icon: Sparkles },
-                      { id: "badge", label: "Proof Pill", icon: Tag },
-                    ] as const
-                  ).map((l) => {
-                    const Icon = l.icon;
-                    const active = widgetLayout === l.id;
-                    return (
-                      <button
-                        key={l.id}
-                        type="button"
-                        onClick={() => setWidgetLayout(l.id)}
-                        className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors ${
-                          active
-                            ? "border-[#141210] bg-[#141210] text-white"
-                            : "border-[#141210]/10 bg-[#FAF9F6] text-[#5C5852] hover:bg-[#EFECE4]"
-                        }`}
-                      >
-                        <Icon size={13} />
-                        {l.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Theme */}
-              <div>
-                <label className="mb-2 block text-[11px] font-semibold uppercase tracking-wider text-[#6A655D]">
-                  Theme
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setWidgetTheme("light")}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold ${
-                      widgetTheme === "light"
-                        ? "border-[#141210] bg-[#141210] text-white"
-                        : "border-[#141210]/10 bg-[#FAF9F6] text-[#5C5852]"
-                    }`}
-                  >
-                    <Sun size={13} />
-                    Light
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setWidgetTheme("dark")}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold ${
-                      widgetTheme === "dark"
-                        ? "border-[#141210] bg-[#141210] text-white"
-                        : "border-[#141210]/10 bg-[#FAF9F6] text-[#5C5852]"
-                    }`}
-                  >
-                    <Moon size={13} />
-                    Dark
-                  </button>
-                </div>
-              </div>
-
-              {/* Accent Color */}
-              <div>
-                <label className="mb-2 block text-[11px] font-semibold uppercase tracking-wider text-[#6A655D]">
-                  Accent Color
-                </label>
-                <div className="flex items-center gap-2">
-                  {ACCENT_SWATCHES.map((hex) => (
-                    <button
-                      key={hex}
-                      type="button"
-                      onClick={() => setWidgetAccent(hex)}
-                      style={{ backgroundColor: hex }}
-                      className={`h-6 w-6 rounded-full ${
-                        widgetAccent === hex
-                          ? "ring-2 ring-[#141210] ring-offset-2"
-                          : "opacity-80 hover:opacity-100"
-                      }`}
-                    />
-                  ))}
-                  <input
-                    type="text"
-                    value={widgetAccent}
-                    onChange={(e) => setWidgetAccent(e.target.value)}
-                    className="font-mono-code ml-auto w-24 rounded-lg border border-[#141210]/12 px-2 py-1 text-xs"
-                  />
-                </div>
-              </div>
-
-              {/* Corner Radius */}
-              <div>
-                <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#6A655D]">
-                  <span>Card Border Radius</span>
-                  <span className="font-mono-code text-[#141210]">{widgetRadius}px</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={28}
-                  step={2}
-                  value={widgetRadius}
-                  onChange={(e) => setWidgetRadius(Number(e.target.value))}
-                  className="w-full accent-[#E5482E]"
-                />
-              </div>
-
-              {/* Toggles */}
-              <div className="space-y-2.5 border-t border-[#141210]/[0.07] pt-4 text-xs">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 p-6 lg:p-8">
+          {/* ─── TAB 1: MODERATION INBOX ─────────────────────────────────────── */}
+          {tab === "inbox" && (
+            <div className="space-y-6">
+              {/* Compact Numbers-Only Stat Cards */}
+              <section
+                aria-label="Workspace metrics"
+                className="grid grid-cols-2 gap-4 lg:grid-cols-4"
+              >
                 {[
                   {
-                    label: "Show star ratings",
-                    checked: widgetShowRatings,
-                    onChange: setWidgetShowRatings,
+                    label: "Approved live",
+                    value: String(stats.approved),
+                    comparison:
+                      stats.approvedThisWeek > 0
+                        ? `+${stats.approvedThisWeek} this week`
+                        : "Visible on widgets",
                   },
                   {
-                    label: "Show dates",
-                    checked: widgetShowDates,
-                    onChange: setWidgetShowDates,
+                    label: "Pending review",
+                    value: String(stats.pending),
+                    comparison:
+                      stats.pending > 0
+                        ? `${stats.pending} awaiting moderation`
+                        : "Queue clear",
                   },
                   {
-                    label: "Featured testimonials only",
-                    checked: widgetFeaturedOnly,
-                    onChange: setWidgetFeaturedOnly,
+                    label: "Featured quotes",
+                    value: String(stats.featured),
+                    comparison: `${stats.featured} of ${stats.approved} approved`,
                   },
-                ].map((opt) => (
-                  <label
-                    key={opt.label}
-                    className="flex cursor-pointer items-center justify-between"
+                  {
+                    label: "Average rating",
+                    value: `${stats.avgRating.toFixed(1)} / 5`,
+                    comparison: `Across ${stats.approved} published`,
+                  },
+                ].map((metric) => (
+                  <div
+                    key={metric.label}
+                    className="rounded-[12px] border border-[#171717]/[0.08] bg-white p-5"
                   >
-                    <span className="font-medium text-[#26231F]">{opt.label}</span>
-                    <input
-                      type="checkbox"
-                      checked={opt.checked}
-                      onChange={(e) => opt.onChange(e.target.checked)}
-                      className="h-4 w-4 accent-[#E5482E]"
-                    />
-                  </label>
-                ))}
-
-                <div className="flex items-center justify-between rounded-xl border border-[#141210]/[0.08] bg-[#FAF9F6] px-3 py-2">
-                  <div>
-                    <div className="flex items-center gap-1 font-semibold text-[#141210]">
-                      <Lock size={11} className="text-[#E5482E]" />
-                      Hide &quot;Collected with r8&quot; badge
+                    <div className="text-[12px] leading-[16px] text-[#737373]">
+                      {metric.label}
                     </div>
-                    <div className="text-[11px] text-[#7A746B]">
-                      {entitlements.features.remove_badge
-                        ? "Unlocked via Cloud Pro / EE"
-                        : "Cloud Pro ($19/mo) or R8_LICENSE_KEY"}
+                    <div className="mt-2 text-[28px] font-medium leading-none tabular-nums text-[#171717]">
+                      {metric.value}
+                    </div>
+                    <div className="mt-2 font-mono-code text-[12px] leading-[16px] tabular-nums text-[#737373]">
+                      {metric.comparison}
                     </div>
                   </div>
-                  <input
-                    type="checkbox"
-                    disabled={!entitlements.features.remove_badge}
-                    checked={effectiveHideBadge}
-                    onChange={(e) => setWidgetHideBadge(e.target.checked)}
-                    className="h-4 w-4 accent-[#E5482E] disabled:opacity-40"
-                  />
+                ))}
+              </section>
+
+              {/* Moderation Queue Container */}
+              <section className="overflow-hidden rounded-[12px] border border-[#171717]/[0.08] bg-white">
+                {/* Filter & Search Toolbar */}
+                <div className="flex flex-col justify-between gap-3 border-b border-[#171717]/[0.08] px-5 py-3 sm:flex-row sm:items-center">
+                  <div className="flex flex-wrap items-center gap-1">
+                    {(
+                      [
+                        { id: "all", label: "All", count: stats.total },
+                        { id: "pending", label: "Pending", count: stats.pending },
+                        { id: "approved", label: "Approved", count: stats.approved },
+                        { id: "featured", label: "Featured", count: stats.featured },
+                        { id: "archived", label: "Archived", count: stats.archived },
+                      ] as const
+                    ).map((f) => {
+                      const active = statusFilter === f.id;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setStatusFilter(f.id)}
+                          className={`inline-flex h-8 items-center gap-2 rounded-[8px] px-3 text-[13px] transition-colors duration-150 ${
+                            active
+                              ? "bg-[#F4F4F5] font-medium text-[#171717]"
+                              : "text-[#525252] hover:bg-[#FAFAFA] hover:text-[#171717]"
+                          }`}
+                        >
+                          <span>{f.label}</span>
+                          <span className="font-mono-code text-[12px] tabular-nums text-[#737373]">
+                            {f.count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="relative w-full sm:w-64">
+                    <Search
+                      size={16}
+                      strokeWidth={1.5}
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#737373]"
+                    />
+                    <input
+                      type="search"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search"
+                      aria-label="Search testimonials"
+                      className="h-8 w-full rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] pl-9 pr-3 text-[13px] text-[#171717] placeholder:text-[#737373] transition-colors duration-150 focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                    />
+                  </div>
                 </div>
-              </div>
+
+                {/* Moderation List */}
+                {filteredTestimonials.length === 0 ? (
+                  <div className="p-12 text-center text-[14px] text-[#737373]">
+                    No testimonials match this filter
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#171717]/[0.08]">
+                    {filteredTestimonials.map((item) => {
+                      const isEditing =
+                        editingId === item.id && editDraft !== null;
+                      const dotColor =
+                        item.status === "approved"
+                          ? "bg-[#16A34A]"
+                          : item.status === "pending"
+                          ? "bg-[#D97706]"
+                          : "bg-[#A1A1AA]";
+                      const statusText =
+                        item.status === "approved"
+                          ? "Approved"
+                          : item.status === "pending"
+                          ? "Pending"
+                          : "Archived";
+
+                      return (
+                        <article key={item.id} className="p-5">
+                          {isEditing ? (
+                            <div className="space-y-4">
+                              <div className="flex items-center justify-between">
+                                <span className="text-[13px] font-medium text-[#171717]">
+                                  Edit testimonial
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingId(null);
+                                    setEditDraft(null);
+                                  }}
+                                  aria-label="Close editor"
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-[#737373] hover:bg-[#F4F4F5] hover:text-[#171717]"
+                                >
+                                  <X size={16} strokeWidth={1.5} />
+                                </button>
+                              </div>
+
+                              <StarRating
+                                rating={editDraft.rating}
+                                interactive
+                                size={18}
+                                onChange={(r) =>
+                                  setEditDraft({ ...editDraft, rating: r })
+                                }
+                              />
+
+                              <textarea
+                                rows={3}
+                                value={editDraft.quote}
+                                onChange={(e) =>
+                                  setEditDraft({
+                                    ...editDraft,
+                                    quote: e.target.value,
+                                  })
+                                }
+                                className="w-full rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] p-3 text-[14px] leading-[22px] text-[#171717] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                              />
+
+                              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                <input
+                                  value={editDraft.authorName}
+                                  onChange={(e) =>
+                                    setEditDraft({
+                                      ...editDraft,
+                                      authorName: e.target.value,
+                                    })
+                                  }
+                                  placeholder="Name"
+                                  className="h-9 rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[13px] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                                />
+                                <input
+                                  value={editDraft.authorRole}
+                                  onChange={(e) =>
+                                    setEditDraft({
+                                      ...editDraft,
+                                      authorRole: e.target.value,
+                                    })
+                                  }
+                                  placeholder="Role"
+                                  className="h-9 rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[13px] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                                />
+                                <input
+                                  value={editDraft.authorCompany}
+                                  onChange={(e) =>
+                                    setEditDraft({
+                                      ...editDraft,
+                                      authorCompany: e.target.value,
+                                    })
+                                  }
+                                  placeholder="Company"
+                                  className="h-9 rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[13px] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                                />
+                              </div>
+
+                              <input
+                                value={editDraft.tags}
+                                onChange={(e) =>
+                                  setEditDraft({
+                                    ...editDraft,
+                                    tags: e.target.value,
+                                  })
+                                }
+                                placeholder="Tags (comma-separated)"
+                                className="h-9 w-full rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[13px] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                              />
+
+                              <div className="flex justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingId(null);
+                                    setEditDraft(null);
+                                  }}
+                                  className="inline-flex h-9 items-center rounded-[8px] border border-[#171717]/[0.12] bg-white px-4 text-[13px] font-medium text-[#525252] hover:bg-[#F4F4F5]"
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => saveEdit(item.id)}
+                                  className="inline-flex h-9 items-center rounded-[8px] bg-[#1D4ED8] px-4 text-[13px] font-medium text-white hover:bg-[#1E40AF]"
+                                >
+                                  Save changes
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between lg:gap-8">
+                              {/* Quote & Author */}
+                              <div className="min-w-0 flex-1 space-y-3">
+                                <div className="flex flex-wrap items-center gap-3 text-[12px] text-[#737373]">
+                                  <span className="inline-flex items-center gap-2 text-[#525252]">
+                                    <span
+                                      className={`h-2 w-2 rounded-full ${dotColor}`}
+                                    />
+                                    {statusText}
+                                  </span>
+                                  <span className="text-[#171717]/20">·</span>
+                                  <StarRating rating={item.rating} size={16} />
+                                  <span className="text-[#171717]/20">·</span>
+                                  <span className="font-mono-code tabular-nums">
+                                    {sourceLabel(item.source)} ·{" "}
+                                    {formatShortDate(item.createdAt)}
+                                  </span>
+                                </div>
+
+                                <div
+                                  className={
+                                    item.featured
+                                      ? "border-l-2 border-[#1D4ED8] pl-4"
+                                      : ""
+                                  }
+                                >
+                                  <p className="text-[14px] leading-[22px] text-[#171717]">
+                                    “{item.quote}”
+                                  </p>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-3 pt-1">
+                                  <AuthorAvatar item={item} size={32} />
+                                  <div className="text-[13px]">
+                                    <span className="font-medium text-[#171717]">
+                                      {item.authorName}
+                                    </span>
+                                    {(item.authorRole || item.authorCompany) && (
+                                      <span className="text-[#525252]">
+                                        {" · "}
+                                        {[item.authorRole, item.authorCompany]
+                                          .filter(Boolean)
+                                          .join(", ")}
+                                      </span>
+                                    )}
+                                  </div>
+                                  {item.tags.length > 0 && (
+                                    <div className="flex flex-wrap items-center gap-2 font-mono-code text-[12px] text-[#737373]">
+                                      {item.tags.map((tag) => (
+                                        <span key={tag}>#{tag}</span>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Aligned Row Actions */}
+                              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                                {item.status !== "approved" ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      patchTestimonial(
+                                        item.id,
+                                        { status: "approved" },
+                                        "Approved and live on widgets"
+                                      )
+                                    }
+                                    className="inline-flex h-8 items-center gap-2 rounded-[8px] bg-[#1D4ED8] px-3 text-[13px] font-medium text-white transition-colors duration-150 hover:bg-[#1E40AF] active:scale-[0.98]"
+                                  >
+                                    <Check size={16} strokeWidth={1.5} />
+                                    Approve
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      patchTestimonial(
+                                        item.id,
+                                        { featured: !item.featured },
+                                        item.featured
+                                          ? "Removed from featured"
+                                          : "Pinned as featured"
+                                      )
+                                    }
+                                    className={`inline-flex h-8 items-center gap-2 rounded-[8px] border px-3 text-[13px] font-medium transition-colors duration-150 ${
+                                      item.featured
+                                        ? "border-[#1D4ED8]/30 bg-[#1D4ED8]/[0.06] text-[#1D4ED8]"
+                                        : "border-[#171717]/[0.12] bg-white text-[#525252] hover:bg-[#F4F4F5] hover:text-[#171717]"
+                                    }`}
+                                  >
+                                    <Bookmark size={16} strokeWidth={1.5} />
+                                    {item.featured ? "Featured" : "Feature"}
+                                  </button>
+                                )}
+
+                                {item.status !== "archived" && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      patchTestimonial(
+                                        item.id,
+                                        { status: "archived" },
+                                        "Moved to archive"
+                                      )
+                                    }
+                                    className="inline-flex h-8 items-center gap-2 rounded-[8px] border border-[#171717]/[0.12] bg-white px-3 text-[13px] text-[#525252] transition-colors duration-150 hover:bg-[#F4F4F5] hover:text-[#171717]"
+                                  >
+                                    <Archive size={16} strokeWidth={1.5} />
+                                    Archive
+                                  </button>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() => startEdit(item)}
+                                  aria-label="Edit testimonial"
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-[#737373] transition-colors duration-150 hover:bg-[#F4F4F5] hover:text-[#171717]"
+                                >
+                                  <Pencil size={16} strokeWidth={1.5} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => removeTestimonial(item.id)}
+                                  aria-label="Delete testimonial"
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-[#737373] transition-colors duration-150 hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+                                >
+                                  <Trash2 size={16} strokeWidth={1.5} />
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
             </div>
+          )}
 
-            {/* Live Preview + Embed Code Column */}
-            <div className="space-y-4 lg:col-span-8">
-              <div
-                className={`rounded-3xl border p-5 sm:p-6 ${
-                  widgetTheme === "dark"
-                    ? "border-white/10 bg-[#0B0B0D]"
-                    : "border-[#141210]/[0.09] bg-[#F4F1EA]/70"
-                }`}
-              >
-                <div className="mb-4 flex items-center justify-between">
-                  <span
-                    className={`font-mono-code text-[11px] font-semibold uppercase tracking-wider ${
-                      widgetTheme === "dark" ? "text-[#9A968E]" : "text-[#6A655D]"
-                    }`}
-                  >
-                    Live Preview · {approvedForStudio.length} approved quotes
-                  </span>
-                  <Link
-                    href={embedPath}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#E5482E] px-2.5 py-1 text-[11px] font-semibold text-white"
-                  >
-                    Open /embed/{project.slug}
-                    <ExternalLink size={11} />
-                  </Link>
+          {/* ─── TAB 2: WIDGET STUDIO ────────────────────────────────────────── */}
+          {tab === "studio" && (
+            <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              {/* Quiet Controls Rail */}
+              <div className="space-y-6 rounded-[12px] border border-[#171717]/[0.08] bg-white p-6 lg:col-span-4">
+                <div>
+                  <h2 className="text-[15px] font-medium text-[#171717]">
+                    Display settings
+                  </h2>
+                  <p className="mt-1 text-[13px] leading-[20px] text-[#525252]">
+                    Only approved quotes render in public embeds. Pending and archived
+                    items stay excluded.
+                  </p>
                 </div>
 
-                <WallOfLove
-                  testimonials={approvedForStudio}
-                  layout={widgetLayout}
-                  theme={widgetTheme}
-                  accentColor={widgetAccent}
-                  radius={widgetRadius}
-                  showRatings={widgetShowRatings}
-                  showDates={widgetShowDates}
-                  showBadge={!effectiveHideBadge}
-                  projectName={project.name}
-                  columns={2}
-                />
-              </div>
+                {/* Layout */}
+                <div>
+                  <label className="mb-2 block text-[12px] text-[#737373]">
+                    Layout
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        { id: "masonry", label: "Masonry", icon: LayoutGrid },
+                        {
+                          id: "marquee",
+                          label: "Marquee",
+                          icon: GalleryHorizontalEnd,
+                        },
+                        { id: "carousel", label: "Spotlight", icon: Quote },
+                        { id: "badge", label: "Compact badge", icon: Award },
+                      ] as const
+                    ).map((l) => {
+                      const Icon = l.icon;
+                      const active = widgetLayout === l.id;
+                      return (
+                        <button
+                          key={l.id}
+                          type="button"
+                          onClick={() => setWidgetLayout(l.id)}
+                          className={`flex h-9 items-center gap-2 rounded-[8px] border px-3 text-[13px] font-medium transition-colors duration-150 ${
+                            active
+                              ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                              : "border-[#171717]/[0.08] bg-[#FAFAFA] text-[#525252] hover:bg-[#F4F4F5] hover:text-[#171717]"
+                          }`}
+                        >
+                          <Icon
+                            size={16}
+                            strokeWidth={1.5}
+                            className={active ? "text-white" : "text-[#737373]"}
+                          />
+                          <span className="truncate">{l.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
-              {/* Embed Code Box */}
-              <div className="space-y-3 rounded-2xl border border-[#141210]/10 bg-[#141210] p-5 text-[#FAF9F6]">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Code2 size={15} className="text-[#FDBA74]" />
-                    <span className="text-xs font-bold uppercase tracking-wider">
-                      1-Line Script Embed (Auto-Resizing)
+                {/* Surface Theme */}
+                <div>
+                  <label className="mb-2 block text-[12px] text-[#737373]">
+                    Surface
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setWidgetTheme("light")}
+                      className={`inline-flex h-9 items-center justify-center gap-2 rounded-[8px] border text-[13px] font-medium transition-colors duration-150 ${
+                        widgetTheme === "light"
+                          ? "border-[#171717]/20 bg-white text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+                          : "border-[#171717]/[0.08] bg-[#FAFAFA] text-[#525252] hover:text-[#171717]"
+                      }`}
+                    >
+                      <Sun size={16} strokeWidth={1.5} />
+                      Light
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setWidgetTheme("dark")}
+                      className={`inline-flex h-9 items-center justify-center gap-2 rounded-[8px] border text-[13px] font-medium transition-colors duration-150 ${
+                        widgetTheme === "dark"
+                          ? "border-[#171717] bg-[#171717] text-white"
+                          : "border-[#171717]/[0.08] bg-[#FAFAFA] text-[#525252] hover:text-[#171717]"
+                      }`}
+                    >
+                      <Moon size={16} strokeWidth={1.5} />
+                      Dark
+                    </button>
+                  </div>
+                </div>
+
+                {/* Restrained Accent Ink */}
+                <div>
+                  <label className="mb-2 block text-[12px] text-[#737373]">
+                    Accent ink
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {STUDIO_INK_SWATCHES.map((swatch) => {
+                      const active =
+                        widgetAccent.toUpperCase() === swatch.hex.toUpperCase();
+                      return (
+                        <button
+                          key={swatch.hex}
+                          type="button"
+                          onClick={() => setWidgetAccent(swatch.hex)}
+                          aria-label={`Set accent to ${swatch.label}`}
+                          className={`inline-flex h-8 items-center gap-2 rounded-[8px] border px-3 text-[12px] transition-colors duration-150 ${
+                            active
+                              ? "border-[#171717]/30 bg-[#F4F4F5] font-medium text-[#171717]"
+                              : "border-[#171717]/[0.08] bg-white text-[#525252] hover:bg-[#FAFAFA]"
+                          }`}
+                        >
+                          <span
+                            className="h-3 w-3 rounded-[4px]"
+                            style={{ backgroundColor: swatch.hex }}
+                          />
+                          <span>{swatch.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    <span className="text-[12px] text-[#737373]">Custom hex</span>
+                    <input
+                      type="text"
+                      value={widgetAccent}
+                      onChange={(e) => setWidgetAccent(e.target.value)}
+                      aria-label="Custom accent hex color"
+                      className="font-mono-code ml-auto h-8 w-28 rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[12px] text-[#171717] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Corner Radius */}
+                <div>
+                  <div className="mb-2 flex items-center justify-between text-[12px]">
+                    <span className="text-[#737373]">Card radius</span>
+                    <span className="font-mono-code tabular-nums text-[#171717]">
+                      {widgetRadius}px
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => copyText(scriptSnippet, "script")}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-[#141210] hover:bg-[#F4F2ED]"
-                  >
-                    {copiedKey === "script" ? <Check size={12} /> : <ClipboardCopy size={12} />}
-                    {copiedKey === "script" ? "Copied" : "Copy Script"}
-                  </button>
-                </div>
-                <pre className="font-mono-code overflow-x-auto rounded-xl bg-white/[0.06] p-3 text-[11px] leading-relaxed text-[#E5E2DC]">
-                  {scriptSnippet}
-                </pre>
-
-                <div className="flex items-center justify-between pt-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#A8A49C]">
-                    Direct Iframe Fallback
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => copyText(iframeSnippet, "iframe")}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1 text-[11px] font-medium text-[#E5E2DC] hover:bg-white/10"
-                  >
-                    {copiedKey === "iframe" ? <Check size={11} /> : <ClipboardCopy size={11} />}
-                    Copy Iframe
-                  </button>
-                </div>
-                <pre className="font-mono-code overflow-x-auto rounded-xl bg-white/[0.04] p-3 text-[11px] text-[#B8B4AC]">
-                  {iframeSnippet}
-                </pre>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* ─── TAB 3: SOCIAL IMPORT ────────────────────────────────────────── */}
-        {tab === "import" && (
-          <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="space-y-5 rounded-3xl border border-[#141210]/[0.09] bg-white p-6 lg:col-span-7">
-              <div>
-                <h2 className="text-lg font-bold tracking-tight">
-                  Import from X, LinkedIn, or Product Hunt
-                </h2>
-                <p className="mt-1 text-xs text-[#6A655D]">
-                  Paste a public post URL to auto-fetch via fxtwitter / oEmbed, or edit the
-                  fields manually to create a verified social card.
-                </p>
-              </div>
-
-              {/* URL Fetch Bar */}
-              <div className="space-y-2">
-                <div className="flex flex-col gap-2 sm:flex-row">
                   <input
-                    type="url"
-                    value={importUrl}
-                    onChange={(e) => setImportUrl(e.target.value)}
-                    placeholder="https://x.com/founder/status/1234567890"
-                    className="flex-1 rounded-xl border border-[#141210]/15 bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#141210] focus:bg-white focus:outline-none"
+                    type="range"
+                    min={0}
+                    max={24}
+                    step={4}
+                    value={widgetRadius}
+                    onChange={(e) => setWidgetRadius(Number(e.target.value))}
+                    className="w-full accent-[#1D4ED8]"
                   />
-                  <button
-                    type="button"
-                    disabled={importParsing}
-                    onClick={() => handleParseSocialUrl()}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#141210] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#2B2723] disabled:opacity-50"
-                  >
-                    {importParsing && <Loader2 size={13} className="animate-spin" />}
-                    Fetch &amp; Parse
-                  </button>
                 </div>
 
-                {/* Quick Sample Chips */}
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#7A746B]">
-                  <span>Try sample:</span>
+                {/* Display Toggles */}
+                <div className="space-y-3 border-t border-[#171717]/[0.08] pt-5 text-[13px]">
                   {[
                     {
-                      label: "X Post",
-                      url: "https://x.com/rauchg/status/1890000000001",
+                      label: "Show star ratings",
+                      checked: widgetShowRatings,
+                      onChange: setWidgetShowRatings,
                     },
                     {
-                      label: "LinkedIn",
-                      url: "https://www.linkedin.com/posts/alex-rivera-saas-wall-of-love",
+                      label: "Show dates",
+                      checked: widgetShowDates,
+                      onChange: setWidgetShowDates,
                     },
                     {
-                      label: "Product Hunt",
-                      url: "https://www.producthunt.com/posts/r8-open-source-testimonials",
+                      label: "Featured testimonials only",
+                      checked: widgetFeaturedOnly,
+                      onChange: setWidgetFeaturedOnly,
                     },
-                  ].map((s) => (
-                    <button
-                      key={s.label}
-                      type="button"
-                      onClick={() => {
-                        setImportUrl(s.url);
-                        handleParseSocialUrl(s.url);
-                      }}
-                      className="rounded-md border border-[#141210]/10 bg-[#FAF9F6] px-2 py-0.5 font-medium text-[#5C5852] hover:bg-[#EFECE4]"
+                  ].map((opt) => (
+                    <label
+                      key={opt.label}
+                      className="flex cursor-pointer items-center justify-between text-[#171717]"
                     >
-                      {s.label}
-                    </button>
+                      <span>{opt.label}</span>
+                      <input
+                        type="checkbox"
+                        checked={opt.checked}
+                        onChange={(e) => opt.onChange(e.target.checked)}
+                        className="h-4 w-4 accent-[#1D4ED8]"
+                      />
+                    </label>
                   ))}
+
+                  <div className="flex items-center justify-between rounded-[8px] border border-[#171717]/[0.08] bg-[#FAFAFA] p-3">
+                    <div>
+                      <div className="flex items-center gap-2 text-[13px] font-medium text-[#171717]">
+                        <Lock size={16} strokeWidth={1.5} className="text-[#737373]" />
+                        Hide attribution link
+                      </div>
+                      <div className="mt-1 font-mono-code text-[12px] text-[#737373]">
+                        {entitlements.features.remove_badge
+                          ? "Unlocked via EE license"
+                          : "Cloud Pro or R8_LICENSE_KEY"}
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      disabled={!entitlements.features.remove_badge}
+                      checked={effectiveHideBadge}
+                      onChange={(e) => setWidgetHideBadge(e.target.checked)}
+                      className="h-4 w-4 accent-[#1D4ED8] disabled:opacity-40"
+                    />
+                  </div>
                 </div>
               </div>
 
-              {importNote && (
-                <div className="rounded-xl border border-[#0F766E]/20 bg-[#F0FDFA] px-3.5 py-2.5 text-xs text-[#115E59]">
-                  {importNote}
-                </div>
-              )}
+              {/* Live Preview + Embed Code Column */}
+              <div className="space-y-4 lg:col-span-8">
+                <div
+                  className={`rounded-[16px] border p-6 ${
+                    widgetTheme === "dark"
+                      ? "border-[#EDEDED]/[0.08] bg-[#141415]"
+                      : "border-[#171717]/[0.08] bg-[#F4F4F5]"
+                  }`}
+                >
+                  <div className="mb-5 flex items-center justify-between gap-4">
+                    <span
+                      className={`font-mono-code text-[12px] tabular-nums ${
+                        widgetTheme === "dark" ? "text-[#85858B]" : "text-[#737373]"
+                      }`}
+                    >
+                      Live preview · {approvedForStudio.length} approved quotes
+                    </span>
+                    <Link
+                      href={embedPath}
+                      className={`inline-flex items-center gap-2 text-[13px] font-medium transition-colors duration-150 ${
+                        widgetTheme === "dark"
+                          ? "text-[#A1A1A6] hover:text-[#EDEDED]"
+                          : "text-[#525252] hover:text-[#171717]"
+                      }`}
+                    >
+                      Open /embed/{project.slug}
+                      <ExternalLink size={16} strokeWidth={1.5} />
+                    </Link>
+                  </div>
 
-              {importError && (
-                <div className="rounded-xl border border-[#DC2626]/20 bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#B91C1C]">
-                  {importError}
+                  <WallOfLove
+                    testimonials={approvedForStudio}
+                    layout={widgetLayout}
+                    theme={widgetTheme}
+                    accentColor={widgetAccent}
+                    radius={widgetRadius}
+                    showRatings={widgetShowRatings}
+                    showDates={widgetShowDates}
+                    showBadge={!effectiveHideBadge}
+                    projectName={project.name}
+                    columns={2}
+                  />
                 </div>
-              )}
 
-              {/* Structured Editor */}
-              <div className="grid grid-cols-1 gap-3.5 border-t border-[#141210]/[0.07] pt-4 sm:grid-cols-2">
+                {/* Embed Code Box */}
+                <div className="space-y-4 rounded-[12px] border border-[#171717]/[0.08] bg-white p-6">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <Code2 size={16} strokeWidth={1.5} className="text-[#737373]" />
+                      <span className="text-[14px] font-medium text-[#171717]">
+                        Auto-resizing script embed
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => copyText(scriptSnippet, "script")}
+                      className="inline-flex h-8 items-center gap-2 rounded-[8px] border border-[#171717]/[0.12] bg-[#F4F4F5] px-3 text-[13px] font-medium text-[#171717] transition-colors duration-150 hover:bg-[#E4E4E7]"
+                    >
+                      {copiedKey === "script" ? (
+                        <Check size={16} strokeWidth={1.5} className="text-[#16A34A]" />
+                      ) : (
+                        <ClipboardCopy size={16} strokeWidth={1.5} className="text-[#525252]" />
+                      )}
+                      {copiedKey === "script" ? "Copied" : "Copy script"}
+                    </button>
+                  </div>
+                  <pre className="font-mono-code overflow-x-auto rounded-[8px] border border-[#171717]/[0.06] bg-[#FAFAFA] p-4 text-[12px] leading-[20px] text-[#171717]">
+                    {scriptSnippet}
+                  </pre>
+
+                  <div className="flex items-center justify-between pt-2">
+                    <span className="text-[13px] text-[#525252]">
+                      Direct iframe fallback
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => copyText(iframeSnippet, "iframe")}
+                      className="inline-flex h-8 items-center gap-2 rounded-[8px] border border-[#171717]/[0.12] bg-white px-3 text-[13px] text-[#525252] transition-colors duration-150 hover:bg-[#F4F4F5] hover:text-[#171717]"
+                    >
+                      {copiedKey === "iframe" ? (
+                        <Check size={16} strokeWidth={1.5} className="text-[#16A34A]" />
+                      ) : (
+                        <ClipboardCopy size={16} strokeWidth={1.5} />
+                      )}
+                      {copiedKey === "iframe" ? "Copied" : "Copy iframe"}
+                    </button>
+                  </div>
+                  <pre className="font-mono-code overflow-x-auto rounded-[8px] border border-[#171717]/[0.06] bg-[#FAFAFA] p-4 text-[12px] leading-[20px] text-[#525252]">
+                    {iframeSnippet}
+                  </pre>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* ─── TAB 3: SOCIAL IMPORT ────────────────────────────────────────── */}
+          {tab === "import" && (
+            <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <div className="space-y-6 rounded-[12px] border border-[#171717]/[0.08] bg-white p-6 lg:col-span-7">
                 <div>
-                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[#6A655D]">
-                    Source Badge
-                  </label>
-                  <select
-                    value={importDraft.source}
-                    onChange={(e) =>
-                      setImportDraft({
-                        ...importDraft,
-                        source: e.target.value as TestimonialSource,
-                      })
-                    }
-                    className="w-full rounded-xl border border-[#141210]/15 bg-[#FAF9F6] px-3 py-2 text-xs font-medium"
-                  >
-                    <option value="x">X / Twitter</option>
-                    <option value="linkedin">LinkedIn</option>
-                    <option value="producthunt">Product Hunt</option>
-                    <option value="manual">Manual / Direct</option>
-                  </select>
+                  <h2 className="text-[16px] font-medium text-[#171717]">
+                    Import from X, LinkedIn, or Product Hunt
+                  </h2>
+                  <p className="mt-1 text-[13px] leading-[20px] text-[#525252]">
+                    Paste a public post URL to fetch metadata via fxtwitter or oEmbed,
+                    or complete the fields manually.
+                  </p>
                 </div>
 
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[#6A655D]">
-                    Rating
-                  </label>
-                  <div className="pt-1">
-                    <StarRating
-                      rating={importDraft.rating}
-                      interactive
-                      size={18}
-                      onChange={(r) => setImportDraft({ ...importDraft, rating: r })}
+                {/* URL Fetch Bar */}
+                <div className="space-y-3">
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      type="url"
+                      value={importUrl}
+                      onChange={(e) => setImportUrl(e.target.value)}
+                      placeholder="https://x.com/founder/status/1234567890"
+                      className="h-10 flex-1 rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[14px] text-[#171717] placeholder:text-[#737373] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={importParsing}
+                      onClick={() => handleParseSocialUrl()}
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-[8px] bg-[#171717] px-4 text-[13px] font-medium text-white transition-colors duration-150 hover:bg-[#27272A] disabled:opacity-50"
+                    >
+                      {importParsing && (
+                        <Loader2 size={16} strokeWidth={1.5} className="animate-spin" />
+                      )}
+                      Fetch post
+                    </button>
+                  </div>
+
+                  {/* Quick Sample Links */}
+                  <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#737373]">
+                    <span>Try sample:</span>
+                    {[
+                      {
+                        label: "X post",
+                        url: "https://x.com/rauchg/status/1890000000001",
+                      },
+                      {
+                        label: "LinkedIn",
+                        url: "https://www.linkedin.com/posts/alex-rivera-saas-wall-of-love",
+                      },
+                      {
+                        label: "Product Hunt",
+                        url: "https://www.producthunt.com/posts/r8-open-source-testimonials",
+                      },
+                    ].map((s) => (
+                      <button
+                        key={s.label}
+                        type="button"
+                        onClick={() => {
+                          setImportUrl(s.url);
+                          handleParseSocialUrl(s.url);
+                        }}
+                        className="rounded-[6px] border border-[#171717]/[0.08] bg-[#FAFAFA] px-2 py-1 text-[12px] text-[#525252] transition-colors duration-150 hover:bg-[#F4F4F5] hover:text-[#171717]"
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {importNote && (
+                  <div className="rounded-[8px] border border-[#171717]/[0.08] bg-[#FAFAFA] px-4 py-3 text-[13px] text-[#525252]">
+                    {importNote}
+                  </div>
+                )}
+
+                {importError && (
+                  <div className="rounded-[8px] border border-[#DC2626]/20 bg-[#FEF2F2] px-4 py-3 text-[13px] text-[#DC2626]">
+                    {importError}
+                  </div>
+                )}
+
+                {/* Structured Editor */}
+                <div className="grid grid-cols-1 gap-4 border-t border-[#171717]/[0.08] pt-5 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-2 block text-[12px] text-[#525252]">
+                      Source
+                    </label>
+                    <select
+                      value={importDraft.source}
+                      onChange={(e) =>
+                        setImportDraft({
+                          ...importDraft,
+                          source: e.target.value as TestimonialSource,
+                        })
+                      }
+                      className="h-10 w-full rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[13px] text-[#171717] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                    >
+                      <option value="x">X</option>
+                      <option value="linkedin">LinkedIn</option>
+                      <option value="producthunt">Product Hunt</option>
+                      <option value="manual">Manual</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-[12px] text-[#525252]">
+                      Rating
+                    </label>
+                    <div className="pt-1">
+                      <StarRating
+                        rating={importDraft.rating}
+                        interactive
+                        size={18}
+                        onChange={(r) =>
+                          setImportDraft({ ...importDraft, rating: r })
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-[12px] text-[#525252]">
+                      Author name
+                    </label>
+                    <input
+                      value={importDraft.authorName}
+                      onChange={(e) =>
+                        setImportDraft({
+                          ...importDraft,
+                          authorName: e.target.value,
+                        })
+                      }
+                      placeholder="Jordan Lee"
+                      className="h-10 w-full rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[13px] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-[12px] text-[#525252]">
+                      Handle
+                    </label>
+                    <input
+                      value={importDraft.authorHandle}
+                      onChange={(e) =>
+                        setImportDraft({
+                          ...importDraft,
+                          authorHandle: e.target.value,
+                        })
+                      }
+                      placeholder="@jordanlee"
+                      className="h-10 w-full rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[13px] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-[12px] text-[#525252]">
+                      Role
+                    </label>
+                    <input
+                      value={importDraft.authorRole}
+                      onChange={(e) =>
+                        setImportDraft({
+                          ...importDraft,
+                          authorRole: e.target.value,
+                        })
+                      }
+                      placeholder="Founder"
+                      className="h-10 w-full rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[13px] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-[12px] text-[#525252]">
+                      Company
+                    </label>
+                    <input
+                      value={importDraft.authorCompany}
+                      onChange={(e) =>
+                        setImportDraft({
+                          ...importDraft,
+                          authorCompany: e.target.value,
+                        })
+                      }
+                      placeholder="Shipyard"
+                      className="h-10 w-full rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[13px] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="mb-2 block text-[12px] text-[#525252]">
+                      Quote
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={importDraft.quote}
+                      onChange={(e) =>
+                        setImportDraft({ ...importDraft, quote: e.target.value })
+                      }
+                      placeholder="Paste the customer quote"
+                      className="w-full rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] p-3 text-[14px] leading-[22px] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="mb-2 block text-[12px] text-[#525252]">
+                      Tags (comma-separated)
+                    </label>
+                    <input
+                      value={importDraft.tags}
+                      onChange={(e) =>
+                        setImportDraft({ ...importDraft, tags: e.target.value })
+                      }
+                      placeholder="launch, pricing"
+                      className="h-10 w-full rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[13px] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
                     />
                   </div>
                 </div>
 
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[#6A655D]">
-                    Author Name *
-                  </label>
-                  <input
-                    value={importDraft.authorName}
-                    onChange={(e) =>
-                      setImportDraft({ ...importDraft, authorName: e.target.value })
-                    }
-                    placeholder="Jordan Lee"
-                    className="w-full rounded-xl border border-[#141210]/15 bg-[#FAF9F6] px-3 py-2 text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[#6A655D]">
-                    Handle
-                  </label>
-                  <input
-                    value={importDraft.authorHandle}
-                    onChange={(e) =>
-                      setImportDraft({ ...importDraft, authorHandle: e.target.value })
-                    }
-                    placeholder="@jordanlee"
-                    className="w-full rounded-xl border border-[#141210]/15 bg-[#FAF9F6] px-3 py-2 text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[#6A655D]">
-                    Role
-                  </label>
-                  <input
-                    value={importDraft.authorRole}
-                    onChange={(e) =>
-                      setImportDraft({ ...importDraft, authorRole: e.target.value })
-                    }
-                    placeholder="Founder"
-                    className="w-full rounded-xl border border-[#141210]/15 bg-[#FAF9F6] px-3 py-2 text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[#6A655D]">
-                    Company
-                  </label>
-                  <input
-                    value={importDraft.authorCompany}
-                    onChange={(e) =>
-                      setImportDraft({ ...importDraft, authorCompany: e.target.value })
-                    }
-                    placeholder="Shipyard"
-                    className="w-full rounded-xl border border-[#141210]/15 bg-[#FAF9F6] px-3 py-2 text-xs"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[#6A655D]">
-                    Post Quote *
-                  </label>
-                  <textarea
-                    rows={4}
-                    value={importDraft.quote}
-                    onChange={(e) =>
-                      setImportDraft({ ...importDraft, quote: e.target.value })
-                    }
-                    placeholder="Paste the customer shoutout here..."
-                    className="w-full rounded-xl border border-[#141210]/15 bg-[#FAF9F6] p-3 text-xs leading-relaxed"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[#6A655D]">
-                    Tags (comma-separated)
-                  </label>
-                  <input
-                    value={importDraft.tags}
-                    onChange={(e) =>
-                      setImportDraft({ ...importDraft, tags: e.target.value })
-                    }
-                    placeholder="launch, x-import, pricing"
-                    className="w-full rounded-xl border border-[#141210]/15 bg-[#FAF9F6] px-3 py-2 text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5 pt-2">
-                <button
-                  type="button"
-                  disabled={importSaving}
-                  onClick={() => handleSaveImport("approved")}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#E5482E] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#CE3C24] disabled:opacity-50"
-                >
-                  <Check size={13} />
-                  Import &amp; Approve Live
-                </button>
-                <button
-                  type="button"
-                  disabled={importSaving}
-                  onClick={() => handleSaveImport("pending")}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#141210]/15 px-4 py-2.5 text-xs font-semibold text-[#141210] hover:bg-[#F4F2ED] disabled:opacity-50"
-                >
-                  Save to Pending Inbox
-                </button>
-              </div>
-            </div>
-
-            {/* Live Card Preview */}
-            <div className="lg:col-span-5">
-              <div className="rounded-3xl border border-[#141210]/[0.09] bg-[#F4F1EA]/70 p-6">
-                <div className="mb-3 font-mono-code text-[11px] font-semibold uppercase tracking-wider text-[#6A655D]">
-                  Imported Card Preview
-                </div>
-                <div className="rounded-2xl border border-[#141210]/[0.08] bg-white p-5 shadow-xs">
-                  <div className="mb-3 flex items-center justify-between">
-                    <StarRating rating={importDraft.rating} size={14} />
-                    <span className="rounded-full border border-[#141210]/10 bg-[#F4F2ED] px-2 py-0.5 text-[11px] font-semibold uppercase text-[#5C5852]">
-                      {importDraft.source}
-                    </span>
-                  </div>
-                  <p className="text-sm leading-relaxed text-[#26231F]">
-                    “
-                    {importDraft.quote ||
-                      "Paste a tweet, LinkedIn post, or Product Hunt review URL to preview how it renders on your Wall of Love."}
-                    ”
-                  </p>
-                  <div className="mt-4 border-t border-[#141210]/[0.06] pt-3">
-                    <div className="text-xs font-semibold">
-                      {importDraft.authorName || "Customer Name"}
-                    </div>
-                    <div className="text-[11px] text-[#6A655D]">
-                      {[
-                        importDraft.authorRole,
-                        importDraft.authorCompany,
-                        importDraft.authorHandle,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ") || "@handle"}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* ─── TAB 4: COLLECTION FORMS MANAGER ─────────────────────────────── */}
-        {tab === "forms" && (
-          <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Existing Forms List */}
-            <div className="space-y-3 lg:col-span-6">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold tracking-tight">
-                  Shareable Collection Forms
-                </h2>
-                <button
-                  type="button"
-                  onClick={resetFormBuilder}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#141210] px-3 py-1.5 text-xs font-semibold text-white"
-                >
-                  <Plus size={13} />
-                  New Form
-                </button>
-              </div>
-
-              {forms.map((form) => {
-                const publicPath = `/collect/${form.slug}`;
-                const fullUrl = `${originPlaceholder}${publicPath}`;
-                return (
-                  <div
-                    key={form.id}
-                    className="rounded-2xl border border-[#141210]/[0.09] bg-white p-5 shadow-2xs"
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    disabled={importSaving}
+                    onClick={() => handleSaveImport("approved")}
+                    className="inline-flex h-10 items-center gap-2 rounded-[8px] bg-[#1D4ED8] px-4 text-[13px] font-medium text-white transition-colors duration-150 hover:bg-[#1E40AF] active:scale-[0.98] disabled:opacity-50"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="h-2.5 w-2.5 rounded-full"
-                            style={{ backgroundColor: form.accentColor }}
-                          />
-                          <h3 className="text-sm font-bold">{form.title}</h3>
-                        </div>
-                        <p className="mt-1 text-xs text-[#6A655D]">{form.subtitle}</p>
-                        <div className="font-mono-code mt-2 inline-block rounded-md bg-[#FAF9F6] px-2 py-1 text-[11px] text-[#5C5852] ring-1 ring-[#141210]/[0.07]">
-                          {publicPath}
-                        </div>
-                      </div>
-                    </div>
+                    <Check size={16} strokeWidth={1.5} />
+                    Import and publish
+                  </button>
+                  <button
+                    type="button"
+                    disabled={importSaving}
+                    onClick={() => handleSaveImport("pending")}
+                    className="inline-flex h-10 items-center rounded-[8px] border border-[#171717]/[0.12] bg-[#F4F4F5] px-4 text-[13px] font-medium text-[#171717] transition-colors duration-150 hover:bg-[#E4E4E7] disabled:opacity-50"
+                  >
+                    Save to pending
+                  </button>
+                </div>
+              </div>
 
-                    {form.prompts.length > 0 && (
-                      <div className="mt-3 text-[11px] text-[#7A746B]">
-                        {form.prompts.length} guided prompt
-                        {form.prompts.length > 1 ? "s" : ""} ·{" "}
-                        {form.allowVideo ? "Video/audio enabled" : "Text only"}
-                      </div>
-                    )}
-
-                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#141210]/[0.06] pt-3">
-                      <button
-                        type="button"
-                        onClick={() => copyText(fullUrl, `form-${form.slug}`)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#141210]/12 px-2.5 py-1.5 text-xs font-semibold hover:bg-[#F4F2ED]"
-                      >
-                        <ClipboardCopy size={12} />
-                        {copiedKey === `form-${form.slug}` ? "Copied Link" : "Copy Link"}
-                      </button>
-                      <Link
-                        href={publicPath}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#141210]/12 px-2.5 py-1.5 text-xs font-semibold hover:bg-[#F4F2ED]"
-                      >
-                        Open Form
-                        <ExternalLink size={11} />
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => openEditForm(form)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#141210]/12 px-2.5 py-1.5 text-xs font-medium text-[#5C5852] hover:bg-[#F4F2ED]"
-                      >
-                        <Pencil size={11} />
-                        Edit
-                      </button>
-                      {form.slug !== "demo" && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteForm(form.slug)}
-                          className="ml-auto rounded-lg p-1.5 text-[#8C867D] hover:bg-[#FEF2F2] hover:text-[#DC2626]"
-                          aria-label={`Delete ${form.slug}`}
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      )}
-                    </div>
+              {/* Live Card Preview */}
+              <div className="lg:col-span-5">
+                <div className="rounded-[16px] border border-[#171717]/[0.08] bg-[#F4F4F5] p-6">
+                  <div className="mb-4 text-[12px] text-[#737373]">
+                    Imported card preview
                   </div>
-                );
-              })}
-            </div>
+                  <article className="rounded-[12px] border border-[#171717]/[0.08] bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                    <div className="mb-4 flex items-center justify-between">
+                      <StarRating rating={importDraft.rating} size={16} />
+                    </div>
+                    <p className="text-[15px] leading-[1.6] text-[#171717]">
+                      “
+                      {importDraft.quote ||
+                        "Paste an X, LinkedIn, or Product Hunt URL to preview how the quote renders on your Wall of Love."}
+                      ”
+                    </p>
+                    <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#171717]/[0.08] pt-4">
+                      <div>
+                        <div className="text-[14px] font-medium text-[#171717]">
+                          {importDraft.authorName || "Customer name"}
+                        </div>
+                        <div className="text-[13px] text-[#525252]">
+                          {[
+                            importDraft.authorRole,
+                            importDraft.authorCompany,
+                            importDraft.authorHandle,
+                          ]
+                            .filter(Boolean)
+                            .join(", ") || "@handle"}
+                        </div>
+                      </div>
+                      <span className="font-mono-code text-[12px] text-[#737373]">
+                        {sourceLabel(importDraft.source)}
+                      </span>
+                    </div>
+                  </article>
+                </div>
+              </div>
+            </section>
+          )}
 
-            {/* Create / Edit Form Builder */}
-            <form
-              onSubmit={handleSaveForm}
-              className="space-y-4 rounded-3xl border border-[#141210]/[0.09] bg-white p-6 lg:col-span-6"
-            >
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold tracking-tight">
-                  {editingFormSlug
-                    ? `Edit /collect/${editingFormSlug}`
-                    : "Create Collection Form"}
-                </h3>
-                {editingFormSlug && (
+          {/* ─── TAB 4: COLLECTION FORMS MANAGER ─────────────────────────────── */}
+          {tab === "forms" && (
+            <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              {/* Existing Forms List */}
+              <div className="space-y-4 lg:col-span-6">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-[15px] font-medium text-[#171717]">
+                    Active forms
+                  </h2>
                   <button
                     type="button"
                     onClick={resetFormBuilder}
-                    className="text-xs font-medium text-[#6A655D] hover:text-[#141210]"
+                    className="inline-flex h-8 items-center gap-2 rounded-[8px] border border-[#171717]/[0.12] bg-white px-3 text-[13px] font-medium text-[#171717] transition-colors duration-150 hover:bg-[#F4F4F5]"
                   >
-                    Switch to Create
+                    <Plus size={16} strokeWidth={1.5} />
+                    New form
                   </button>
-                )}
-              </div>
-
-              {!editingFormSlug && (
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[#6A655D]">
-                    URL Slug *
-                  </label>
-                  <div className="flex items-center rounded-xl border border-[#141210]/15 bg-[#FAF9F6] px-3">
-                    <span className="font-mono-code text-xs text-[#8C867D]">
-                      /collect/
-                    </span>
-                    <input
-                      required
-                      value={formDraft.slug}
-                      onChange={(e) =>
-                        setFormDraft({ ...formDraft, slug: e.target.value })
-                      }
-                      placeholder="customers-2026"
-                      className="font-mono-code w-full bg-transparent py-2 text-xs focus:outline-none"
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[#6A655D]">
-                  Headline *
-                </label>
-                <input
-                  required
-                  value={formDraft.title}
-                  onChange={(e) =>
-                    setFormDraft({ ...formDraft, title: e.target.value })
-                  }
-                  placeholder="How has our product helped your team?"
-                  className="w-full rounded-xl border border-[#141210]/15 bg-[#FAF9F6] px-3 py-2 text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[#6A655D]">
-                  Subtitle
-                </label>
-                <input
-                  value={formDraft.subtitle}
-                  onChange={(e) =>
-                    setFormDraft({ ...formDraft, subtitle: e.target.value })
-                  }
-                  placeholder="Takes 45 seconds — honest stories help fellow founders."
-                  className="w-full rounded-xl border border-[#141210]/15 bg-[#FAF9F6] px-3 py-2 text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[#6A655D]">
-                  Guided Prompt Questions (one per line)
-                </label>
-                <textarea
-                  rows={3}
-                  value={formDraft.promptsText}
-                  onChange={(e) =>
-                    setFormDraft({ ...formDraft, promptsText: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-[#141210]/15 bg-[#FAF9F6] p-3 text-xs leading-relaxed"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[#6A655D]">
-                  Thank-You Message
-                </label>
-                <input
-                  value={formDraft.thankYouMessage}
-                  onChange={(e) =>
-                    setFormDraft({
-                      ...formDraft,
-                      thankYouMessage: e.target.value,
-                    })
-                  }
-                  className="w-full rounded-xl border border-[#141210]/15 bg-[#FAF9F6] px-3 py-2 text-xs"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6A655D]">
-                    Accent
-                  </span>
-                  {ACCENT_SWATCHES.map((hex) => (
-                    <button
-                      key={hex}
-                      type="button"
-                      onClick={() =>
-                        setFormDraft({ ...formDraft, accentColor: hex })
-                      }
-                      style={{ backgroundColor: hex }}
-                      className={`h-5 w-5 rounded-full ${
-                        formDraft.accentColor === hex
-                          ? "ring-2 ring-[#141210] ring-offset-2"
-                          : "opacity-75"
-                      }`}
-                    />
-                  ))}
                 </div>
 
-                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium">
-                  <input
-                    type="checkbox"
-                    checked={formDraft.allowVideo}
-                    onChange={(e) =>
-                      setFormDraft({ ...formDraft, allowVideo: e.target.checked })
-                    }
-                    className="h-4 w-4 accent-[#E5482E]"
-                  />
-                  Allow video/audio clips
-                </label>
+                {forms.map((form) => {
+                  const publicPath = `/collect/${form.slug}`;
+                  const fullUrl = `${originPlaceholder}${publicPath}`;
+                  return (
+                    <div
+                      key={form.id}
+                      className="rounded-[12px] border border-[#171717]/[0.08] bg-white p-6"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="h-2 w-2 rounded-full"
+                              style={{
+                                backgroundColor: normalizeAccent(form.accentColor),
+                              }}
+                            />
+                            <h3 className="text-[15px] font-medium text-[#171717]">
+                              {form.title.replace(/\.$/, "")}
+                            </h3>
+                          </div>
+                          <p className="mt-1 text-[13px] leading-[20px] text-[#525252]">
+                            {form.subtitle}
+                          </p>
+                          <div className="mt-3 font-mono-code text-[12px] text-[#737373]">
+                            {publicPath}
+                            {form.prompts.length > 0 && (
+                              <span>
+                                {" · "}
+                                {form.prompts.length} prompt
+                                {form.prompts.length > 1 ? "s" : ""}
+                                {" · "}
+                                {form.allowVideo
+                                  ? "Video and audio enabled"
+                                  : "Text only"}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#171717]/[0.08] pt-4">
+                        <button
+                          type="button"
+                          onClick={() => copyText(fullUrl, `form-${form.slug}`)}
+                          className="inline-flex h-8 items-center gap-2 rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[13px] font-medium text-[#171717] transition-colors duration-150 hover:bg-[#F4F4F5]"
+                        >
+                          <ClipboardCopy
+                            size={16}
+                            strokeWidth={1.5}
+                            className="text-[#737373]"
+                          />
+                          {copiedKey === `form-${form.slug}`
+                            ? "Copied"
+                            : "Copy link"}
+                        </button>
+                        <Link
+                          href={publicPath}
+                          className="inline-flex h-8 items-center gap-2 rounded-[8px] border border-[#171717]/[0.12] bg-white px-3 text-[13px] text-[#525252] transition-colors duration-150 hover:bg-[#F4F4F5] hover:text-[#171717]"
+                        >
+                          Open
+                          <ExternalLink size={16} strokeWidth={1.5} />
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => openEditForm(form)}
+                          className="inline-flex h-8 items-center gap-2 rounded-[8px] border border-[#171717]/[0.12] bg-white px-3 text-[13px] text-[#525252] transition-colors duration-150 hover:bg-[#F4F4F5] hover:text-[#171717]"
+                        >
+                          <Pencil size={16} strokeWidth={1.5} />
+                          Edit
+                        </button>
+                        {form.slug !== "demo" && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteForm(form.slug)}
+                            className="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-[#737373] transition-colors duration-150 hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+                            aria-label={`Delete ${form.slug}`}
+                          >
+                            <Trash2 size={16} strokeWidth={1.5} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
 
-              {formError && (
-                <div className="rounded-xl border border-[#DC2626]/20 bg-[#FEF2F2] px-3 py-2 text-xs text-[#B91C1C]">
-                  {formError}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={formSaving}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#E5482E] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#CE3C24] disabled:opacity-50"
+              {/* Create / Edit Form Builder */}
+              <form
+                onSubmit={handleSaveForm}
+                className="space-y-4 rounded-[12px] border border-[#171717]/[0.08] bg-white p-6 lg:col-span-6"
               >
-                {formSaving && <Loader2 size={13} className="animate-spin" />}
-                {editingFormSlug ? "Save Form Changes" : "Create Collection Form"}
-              </button>
-            </form>
-          </section>
-        )}
-      </main>
+                <div className="flex items-center justify-between">
+                  <h3 className="text-[15px] font-medium text-[#171717]">
+                    {editingFormSlug
+                      ? `Edit /collect/${editingFormSlug}`
+                      : "Create collection form"}
+                  </h3>
+                  {editingFormSlug && (
+                    <button
+                      type="button"
+                      onClick={resetFormBuilder}
+                      className="text-[13px] text-[#525252] hover:text-[#171717]"
+                    >
+                      New form
+                    </button>
+                  )}
+                </div>
+
+                {!editingFormSlug && (
+                  <div>
+                    <label className="mb-2 block text-[12px] text-[#525252]">
+                      URL slug
+                    </label>
+                    <div className="flex h-10 items-center rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 focus-within:border-[#1D4ED8] focus-within:bg-white">
+                      <span className="font-mono-code text-[12px] text-[#737373]">
+                        /collect/
+                      </span>
+                      <input
+                        required
+                        value={formDraft.slug}
+                        onChange={(e) =>
+                          setFormDraft({ ...formDraft, slug: e.target.value })
+                        }
+                        placeholder="customers-2026"
+                        className="font-mono-code w-full bg-transparent text-[13px] text-[#171717] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="mb-2 block text-[12px] text-[#525252]">
+                    Headline
+                  </label>
+                  <input
+                    required
+                    value={formDraft.title}
+                    onChange={(e) =>
+                      setFormDraft({ ...formDraft, title: e.target.value })
+                    }
+                    placeholder="How has our product helped your team?"
+                    className="h-10 w-full rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[13px] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-[12px] text-[#525252]">
+                    Subtitle
+                  </label>
+                  <input
+                    value={formDraft.subtitle}
+                    onChange={(e) =>
+                      setFormDraft({ ...formDraft, subtitle: e.target.value })
+                    }
+                    placeholder="Takes 45 seconds. Specific notes help fellow founders."
+                    className="h-10 w-full rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[13px] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-[12px] text-[#525252]">
+                    Guided prompt questions (one per line)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={formDraft.promptsText}
+                    onChange={(e) =>
+                      setFormDraft({
+                        ...formDraft,
+                        promptsText: e.target.value,
+                      })
+                    }
+                    className="w-full rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] p-3 text-[13px] leading-[20px] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-[12px] text-[#525252]">
+                    Thank-you message
+                  </label>
+                  <input
+                    value={formDraft.thankYouMessage}
+                    onChange={(e) =>
+                      setFormDraft({
+                        ...formDraft,
+                        thankYouMessage: e.target.value,
+                      })
+                    }
+                    className="h-10 w-full rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[13px] focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[12px] text-[#737373]">Accent</span>
+                    {STUDIO_INK_SWATCHES.map((swatch) => (
+                      <button
+                        key={swatch.hex}
+                        type="button"
+                        aria-label={`Set form accent to ${swatch.label}`}
+                        onClick={() =>
+                          setFormDraft({
+                            ...formDraft,
+                            accentColor: swatch.hex,
+                          })
+                        }
+                        style={{ backgroundColor: swatch.hex }}
+                        className={`h-6 w-6 rounded-[6px] ${
+                          formDraft.accentColor.toUpperCase() ===
+                          swatch.hex.toUpperCase()
+                            ? "ring-2 ring-[#171717] ring-offset-2"
+                            : "opacity-75 hover:opacity-100"
+                        }`}
+                      />
+                    ))}
+                  </div>
+
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-[#171717]">
+                    <input
+                      type="checkbox"
+                      checked={formDraft.allowVideo}
+                      onChange={(e) =>
+                        setFormDraft({
+                          ...formDraft,
+                          allowVideo: e.target.checked,
+                        })
+                      }
+                      className="h-4 w-4 accent-[#1D4ED8]"
+                    />
+                    Allow video and audio clips
+                  </label>
+                </div>
+
+                {formError && (
+                  <div className="rounded-[8px] border border-[#DC2626]/20 bg-[#FEF2F2] px-4 py-3 text-[13px] text-[#DC2626]">
+                    {formError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={formSaving}
+                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[8px] bg-[#1D4ED8] px-4 text-[13px] font-medium text-white transition-colors duration-150 hover:bg-[#1E40AF] active:scale-[0.98] disabled:opacity-50"
+                >
+                  {formSaving && (
+                    <Loader2 size={16} strokeWidth={1.5} className="animate-spin" />
+                  )}
+                  {editingFormSlug ? "Save form changes" : "Create collection form"}
+                </button>
+              </form>
+            </section>
+          )}
+        </main>
+      </div>
     </div>
   );
 }

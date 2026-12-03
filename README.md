@@ -4,6 +4,10 @@
 
 `r8` is an open-source (AGPL-3.0), self-hostable testimonial collection platform and embeddable Wall of Love widget engine built with Next.js, TypeScript, Tailwind CSS, and zero-config SQLite (+ PostgreSQL schema parity).
 
+![r8 Landing Page & Interactive Wall of Love](./docs/r8-landing-unslop.png)
+
+![r8 Widget Studio & Live Embed Preview](./docs/r8-studio-unslop.png)
+
 ---
 
 ## Why r8?
@@ -64,8 +68,8 @@ Drop a single `<script>` tag into any HTML, Next.js, Astro, Webflow, or Ghost si
   data-project="demo"
   data-layout="masonry"
   data-theme="light"
-  data-accent="#E5482E"
-  data-radius="16"
+  data-accent="#1D4ED8"
+  data-radius="12"
   data-ratings="true"
   data-dates="true"
   async

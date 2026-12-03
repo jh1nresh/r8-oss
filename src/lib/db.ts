@@ -24,7 +24,7 @@ function runMigrations(db: Database.Database): void {
       slug TEXT NOT NULL UNIQUE,
       name TEXT NOT NULL,
       tagline TEXT NOT NULL DEFAULT '',
-      accent_color TEXT NOT NULL DEFAULT '#E5482E',
+      accent_color TEXT NOT NULL DEFAULT '#1D4ED8',
       created_at TEXT NOT NULL
     );
 
@@ -35,9 +35,9 @@ function runMigrations(db: Database.Database): void {
       title TEXT NOT NULL,
       subtitle TEXT NOT NULL DEFAULT '',
       prompts_json TEXT NOT NULL DEFAULT '[]',
-      thank_you_message TEXT NOT NULL DEFAULT 'Thank you! Your testimonial has been submitted for review.',
+      thank_you_message TEXT NOT NULL DEFAULT 'Thank you. Your testimonial has been submitted for review.',
       allow_video INTEGER NOT NULL DEFAULT 1,
-      accent_color TEXT NOT NULL DEFAULT '#E5482E',
+      accent_color TEXT NOT NULL DEFAULT '#1D4ED8',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
@@ -95,7 +95,7 @@ function seedStarterData(db: Database.Database): void {
     "demo",
     "r8",
     "Open-source Wall of Love & testimonial engine",
-    "#E5482E",
+    "#1D4ED8",
     daysAgo(45)
   );
 
@@ -110,16 +110,16 @@ function seedStarterData(db: Database.Database): void {
     "form_demo",
     "proj_demo",
     "demo",
-    "Love using r8? Tell the world.",
+    "Share your experience with r8",
     "Takes 45 seconds. Honest, specific notes help other founders decide whether to switch.",
     JSON.stringify([
       "What were you using before r8 (or why did you look for a testimonial tool)?",
       "What changed after embedding your Wall of Love?",
       "Would you recommend r8 to another founder or developer?",
     ]),
-    "Thank you so much! Your testimonial is in our moderation queue and will be live on the Wall of Love shortly.",
+    "Your testimonial is in our moderation queue and will be live on the Wall of Love shortly.",
     1,
-    "#E5482E",
+    "#1D4ED8",
     daysAgo(40),
     daysAgo(2)
   );
@@ -128,15 +128,15 @@ function seedStarterData(db: Database.Database): void {
     "form_beta",
     "proj_demo",
     "self-host-stories",
-    "Self-Hosting Stories",
+    "Self-hosting stories",
     "Running r8 on your own VPS, Railway, or Coolify? Share how setup went.",
     JSON.stringify([
       "Where are you hosting r8 (Docker, Fly.io, Coolify, VPS)?",
       "How long did it take from git clone to your first live widget?",
     ]),
-    "Appreciate you sharing your self-host setup!",
+    "Thank you for sharing your self-host setup.",
     1,
-    "#0F766E",
+    "#171717",
     daysAgo(14),
     daysAgo(1)
   );
@@ -296,7 +296,7 @@ function seedStarterData(db: Database.Database): void {
       sourceUrl: "",
       rating: 5,
       quote:
-        "Just deployed r8 on Coolify in under two minutes. Replacing our legacy testimonial widget saved us $600/year immediately—excited to try the compact proof badge in our checkout flow!",
+        "Just deployed r8 on Coolify in under two minutes. Replacing our legacy testimonial widget saved us $600/year immediately, and the compact proof badge fits right into our checkout flow.",
       authorName: "Noah Takahashi",
       authorRole: "Indie Hacker",
       authorCompany: "Briefcase.app",

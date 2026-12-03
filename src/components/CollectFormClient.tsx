@@ -3,18 +3,17 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
   CheckCircle2,
   Link2,
   Loader2,
   Mic,
-  Sparkles,
   Square,
   Upload,
   Video,
 } from "lucide-react";
 import type { CollectionForm, MediaType } from "@/lib/types";
 import { StarRating } from "./StarRating";
+import { getInitials, toneForName } from "./WallOfLove";
 
 interface CollectFormClientProps {
   form: CollectionForm;
@@ -22,6 +21,11 @@ interface CollectFormClientProps {
 }
 
 export function CollectFormClient({ form, projectName }: CollectFormClientProps) {
+  const accent =
+    form.accentColor && form.accentColor.toUpperCase() !== "#E5482E"
+      ? form.accentColor
+      : "#1D4ED8";
+
   const [rating, setRating] = useState<number>(5);
   const [quote, setQuote] = useState("");
   const [authorName, setAuthorName] = useState("");
@@ -76,7 +80,9 @@ export function CollectFormClient({ form, projectName }: CollectFormClientProps)
     }
 
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      setError("Browser recording is unavailable here — upload a video/audio file or paste a URL instead.");
+      setError(
+        "Browser recording is unavailable here. Upload a video or audio file, or paste a link instead."
+      );
       return;
     }
 
@@ -100,7 +106,9 @@ export function CollectFormClient({ form, projectName }: CollectFormClientProps)
       recorder.start();
       setRecording(true);
     } catch {
-      setError("Microphone permission denied or unavailable. You can still upload a file or paste a video URL.");
+      setError(
+        "Microphone permission is unavailable. Upload a file or paste a video link instead."
+      );
     }
   };
 
@@ -145,73 +153,72 @@ export function CollectFormClient({ form, projectName }: CollectFormClientProps)
 
   if (submittedMessage) {
     return (
-      <div className="mx-auto max-w-xl rounded-3xl border border-[#141210]/10 bg-white p-8 text-center shadow-sm sm:p-10">
-        <div
-          className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl text-white"
-          style={{ backgroundColor: form.accentColor }}
-        >
-          <CheckCircle2 size={28} />
+      <div className="mx-auto max-w-xl rounded-[16px] border border-[#171717]/[0.08] bg-white p-8 shadow-[0_8px_24px_rgba(0,0,0,0.06)]">
+        <div className="mb-4 flex items-center gap-3">
+          <CheckCircle2 size={16} strokeWidth={1.5} className="text-[#16A34A]" />
+          <span className="font-mono-code text-[12px] text-[#737373]">
+            Submitted · Pending review
+          </span>
         </div>
-        <h2 className="font-display text-4xl tracking-tight text-[#141210]">
-          Thank you, {authorName}!
-        </h2>
-        <p className="mt-3 text-sm leading-relaxed text-[#5C5852]">
-          {submittedMessage}
+
+        <h1 className="text-[28px] font-medium leading-[1.2] text-[#171717]">
+          Thank you, {authorName}
+        </h1>
+        <p className="mt-3 text-[14px] leading-[22px] text-[#525252]">
+          {submittedMessage.replace(/!+/g, ".")}
         </p>
-        <div className="mt-6 rounded-2xl border border-[#141210]/[0.08] bg-[#FAF9F6] p-4 text-left">
-          <StarRating rating={rating} size={14} />
-          <p className="mt-2 text-sm text-[#26231F]">“{quote}”</p>
-          <p className="mt-2 text-xs text-[#6A655D]">
-            Status: <span className="font-semibold text-[#B45309]">Pending moderation</span>
+
+        <div className="mt-6 rounded-[12px] border border-[#171717]/[0.08] bg-[#FAFAFA] p-5">
+          <StarRating rating={rating} size={16} />
+          <p className="mt-3 text-[15px] leading-[1.6] text-[#171717]">“{quote}”</p>
+          <p className="mt-3 font-mono-code text-[12px] text-[#737373]">
+            Status: Pending moderation
           </p>
         </div>
-        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-          <Link
-            href="/"
-            className="rounded-xl border border-[#141210]/12 px-4 py-2.5 text-xs font-semibold text-[#141210] hover:bg-[#F4F2ED]"
-          >
-            Back to Wall of Love
-          </Link>
+
+        <div className="mt-8 flex flex-wrap items-center gap-3">
           <Link
             href="/dashboard"
-            style={{ backgroundColor: form.accentColor }}
-            className="rounded-xl px-4 py-2.5 text-xs font-semibold text-white hover:opacity-90"
+            style={{ backgroundColor: accent }}
+            className="inline-flex h-11 items-center justify-center rounded-[8px] px-5 text-[14px] font-medium text-white transition-opacity duration-150 hover:opacity-90 active:scale-[0.98]"
           >
-            Moderate in Dashboard
+            Moderate in dashboard
+          </Link>
+          <Link
+            href="/"
+            className="inline-flex h-11 items-center justify-center rounded-[8px] border border-[#171717]/[0.12] bg-[#F4F4F5] px-5 text-[14px] font-medium text-[#171717] transition-colors duration-150 hover:bg-[#E4E4E7]"
+          >
+            Back to Wall of Love
           </Link>
         </div>
       </div>
     );
   }
 
+  const previewName = authorName.trim() || "Alex Rivera";
+  const previewMeta = [
+    authorRole.trim() || "Founder",
+    authorCompany.trim() || "Acme DevTools",
+  ]
+    .filter(Boolean)
+    .join(", ");
+
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
       {/* Main Form Column */}
       <form
         onSubmit={handleSubmit}
-        className="space-y-6 rounded-3xl border border-[#141210]/[0.09] bg-white p-6 shadow-[0_8px_32px_rgba(20,18,16,0.04)] sm:p-8 lg:col-span-7"
+        className="space-y-6 rounded-[16px] border border-[#171717]/[0.08] bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-8 lg:col-span-7"
       >
         <div>
-          <div className="mb-3 flex items-center justify-between">
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono-code text-[11px] font-semibold text-white"
-              style={{ backgroundColor: form.accentColor }}
-            >
-              {projectName} · /collect/{form.slug}
-            </span>
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#6A655D] hover:text-[#141210]"
-            >
-              <ArrowLeft size={12} />
-              Wall of Love
-            </Link>
-          </div>
-          <h1 className="font-display text-4xl leading-tight tracking-tight sm:text-5xl">
-            {form.title}
+          <p className="font-mono-code text-[12px] text-[#737373]">
+            {projectName} · /collect/{form.slug}
+          </p>
+          <h1 className="mt-2 text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-[#171717] sm:text-[32px]">
+            {form.title.replace(/\.$/, "")}
           </h1>
           {form.subtitle && (
-            <p className="mt-2 text-sm leading-relaxed text-[#5C5852]">
+            <p className="mt-2 text-[14px] leading-[22px] text-[#525252]">
               {form.subtitle}
             </p>
           )}
@@ -219,16 +226,15 @@ export function CollectFormClient({ form, projectName }: CollectFormClientProps)
 
         {/* Guided Prompts */}
         {form.prompts.length > 0 && (
-          <div className="rounded-2xl border border-[#141210]/[0.07] bg-[#FAF9F6] p-4">
-            <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#6A655D]">
-              <Sparkles size={12} style={{ color: form.accentColor }} />
+          <div className="rounded-[12px] border border-[#171717]/[0.08] bg-[#FAFAFA] p-4">
+            <div className="mb-3 text-[12px] font-medium text-[#737373]">
               Helpful prompts
             </div>
-            <ul className="space-y-1.5 text-xs leading-relaxed text-[#5C5852]">
+            <ul className="space-y-2 text-[13px] leading-[20px] text-[#525252]">
               {form.prompts.map((prompt, idx) => (
-                <li key={idx} className="flex gap-2">
-                  <span className="font-mono-code font-semibold text-[#141210]/50">
-                    0{idx + 1}
+                <li key={idx} className="flex gap-3">
+                  <span className="font-mono-code w-4 shrink-0 text-[12px] tabular-nums text-[#737373]">
+                    {idx + 1}.
                   </span>
                   <span>{prompt}</span>
                 </li>
@@ -239,27 +245,27 @@ export function CollectFormClient({ form, projectName }: CollectFormClientProps)
 
         {/* Rating Picker */}
         <div>
-          <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-[#5C5852]">
-            Your Rating *
+          <label className="mb-2 block text-[12px] font-medium text-[#525252]">
+            Rating
           </label>
           <div className="flex items-center gap-3">
-            <StarRating rating={rating} size={24} interactive onChange={setRating} />
-            <span className="font-mono-code text-xs font-semibold text-[#5C5852]">
-              {rating} / 5 stars
+            <StarRating rating={rating} size={20} interactive onChange={setRating} />
+            <span className="font-mono-code text-[12px] tabular-nums text-[#737373]">
+              {rating} / 5
             </span>
           </div>
         </div>
 
         {/* Written Quote */}
         <div>
-          <div className="mb-1.5 flex items-center justify-between">
+          <div className="mb-2 flex items-center justify-between">
             <label
               htmlFor="quote"
-              className="text-xs font-semibold uppercase tracking-wider text-[#5C5852]"
+              className="text-[12px] font-medium text-[#525252]"
             >
-              Your Testimonial *
+              Your testimonial
             </label>
-            <span className="font-mono-code text-[11px] text-[#8C867D]">
+            <span className="font-mono-code text-[12px] tabular-nums text-[#737373]">
               {quote.length} / 2000
             </span>
           </div>
@@ -271,8 +277,8 @@ export function CollectFormClient({ form, projectName }: CollectFormClientProps)
             rows={4}
             value={quote}
             onChange={(e) => setQuote(e.target.value)}
-            placeholder="What specific problem did this solve for you, and what changed after switching?"
-            className="w-full rounded-2xl border border-[#141210]/14 bg-[#FAF9F6] px-4 py-3 text-sm leading-relaxed text-[#141210] placeholder:text-[#9A958C] focus:border-[#141210] focus:bg-white focus:outline-none"
+            placeholder="Share what problem this solved and what changed for your team"
+            className="w-full rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-4 py-3 text-[14px] leading-[22px] text-[#171717] placeholder:text-[#737373] transition-colors duration-150 focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
           />
         </div>
 
@@ -281,9 +287,9 @@ export function CollectFormClient({ form, projectName }: CollectFormClientProps)
           <div>
             <label
               htmlFor="authorName"
-              className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#5C5852]"
+              className="mb-2 block text-[12px] font-medium text-[#525252]"
             >
-              Your Name *
+              Name
             </label>
             <input
               id="authorName"
@@ -292,29 +298,29 @@ export function CollectFormClient({ form, projectName }: CollectFormClientProps)
               value={authorName}
               onChange={(e) => setAuthorName(e.target.value)}
               placeholder="Alex Rivera"
-              className="w-full rounded-xl border border-[#141210]/14 bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#141210] focus:bg-white focus:outline-none"
+              className="h-10 w-full rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[14px] text-[#171717] placeholder:text-[#737373] transition-colors duration-150 focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
             />
           </div>
           <div>
             <label
               htmlFor="authorRole"
-              className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#5C5852]"
+              className="mb-2 block text-[12px] font-medium text-[#525252]"
             >
-              Role / Title
+              Role
             </label>
             <input
               id="authorRole"
               type="text"
               value={authorRole}
               onChange={(e) => setAuthorRole(e.target.value)}
-              placeholder="Founder & CTO"
-              className="w-full rounded-xl border border-[#141210]/14 bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#141210] focus:bg-white focus:outline-none"
+              placeholder="Founder and CTO"
+              className="h-10 w-full rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[14px] text-[#171717] placeholder:text-[#737373] transition-colors duration-150 focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
             />
           </div>
           <div>
             <label
               htmlFor="authorCompany"
-              className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#5C5852]"
+              className="mb-2 block text-[12px] font-medium text-[#525252]"
             >
               Company
             </label>
@@ -324,55 +330,59 @@ export function CollectFormClient({ form, projectName }: CollectFormClientProps)
               value={authorCompany}
               onChange={(e) => setAuthorCompany(e.target.value)}
               placeholder="Acme DevTools"
-              className="w-full rounded-xl border border-[#141210]/14 bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#141210] focus:bg-white focus:outline-none"
+              className="h-10 w-full rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[14px] text-[#171717] placeholder:text-[#737373] transition-colors duration-150 focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
             />
           </div>
           <div>
             <label
               htmlFor="authorAvatarUrl"
-              className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#5C5852]"
+              className="mb-2 block text-[12px] font-medium text-[#525252]"
             >
-              Avatar URL (Optional)
+              Avatar URL (optional)
             </label>
             <input
               id="authorAvatarUrl"
               type="url"
               value={authorAvatarUrl}
               onChange={(e) => setAuthorAvatarUrl(e.target.value)}
-              placeholder="https://..."
-              className="w-full rounded-xl border border-[#141210]/14 bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#141210] focus:bg-white focus:outline-none"
+              placeholder="https://example.com/avatar.jpg"
+              className="h-10 w-full rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[14px] text-[#171717] placeholder:text-[#737373] transition-colors duration-150 focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
             />
           </div>
         </div>
 
         {/* Optional Video / Audio Attachment */}
         {form.allowVideo && (
-          <div className="rounded-2xl border border-[#141210]/[0.09] bg-[#FAF9F6] p-4">
+          <div className="rounded-[12px] border border-[#171717]/[0.08] bg-[#FAFAFA] p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#5C5852]">
-                <Video size={13} style={{ color: form.accentColor }} />
-                Optional Video or Voice Clip
+              <span className="inline-flex items-center gap-2 text-[12px] font-medium text-[#525252]">
+                <Video size={16} strokeWidth={1.5} className="text-[#737373]" />
+                Video or voice clip (optional)
               </span>
-              <div className="inline-flex rounded-lg border border-[#141210]/10 bg-white p-0.5 text-[11px] font-medium">
+              <div className="inline-flex rounded-[8px] border border-[#171717]/[0.08] bg-[#F4F4F5] p-1 text-[12px]">
                 <button
                   type="button"
                   onClick={() => setMediaMode("url")}
-                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 ${
-                    mediaMode === "url" ? "bg-[#141210] text-white" : "text-[#5C5852]"
+                  className={`inline-flex h-7 items-center gap-2 rounded-[4px] px-3 font-medium transition-colors duration-150 ${
+                    mediaMode === "url"
+                      ? "bg-white text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+                      : "text-[#737373] hover:text-[#171717]"
                   }`}
                 >
-                  <Link2 size={11} />
-                  Paste URL
+                  <Link2 size={16} strokeWidth={1.5} />
+                  Link
                 </button>
                 <button
                   type="button"
                   onClick={() => setMediaMode("upload")}
-                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 ${
-                    mediaMode === "upload" ? "bg-[#141210] text-white" : "text-[#5C5852]"
+                  className={`inline-flex h-7 items-center gap-2 rounded-[4px] px-3 font-medium transition-colors duration-150 ${
+                    mediaMode === "upload"
+                      ? "bg-white text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+                      : "text-[#737373] hover:text-[#171717]"
                   }`}
                 >
-                  <Upload size={11} />
-                  Upload / Record
+                  <Upload size={16} strokeWidth={1.5} />
+                  Upload or record
                 </button>
               </div>
             </div>
@@ -385,14 +395,14 @@ export function CollectFormClient({ form, projectName }: CollectFormClientProps)
                   setMediaUrl(e.target.value);
                   setMediaType(e.target.value.trim() ? "video" : "none");
                 }}
-                placeholder="https://www.loom.com/share/... or direct .mp4 URL"
-                className="w-full rounded-xl border border-[#141210]/12 bg-white px-3.5 py-2 text-sm focus:border-[#141210] focus:outline-none"
+                placeholder="https://www.loom.com/share/..."
+                className="h-10 w-full rounded-[8px] border border-[#171717]/[0.12] bg-white px-3 text-[14px] text-[#171717] placeholder:text-[#737373] focus:border-[#1D4ED8] focus:outline-none"
               />
             ) : (
-              <div className="flex flex-wrap items-center gap-2.5">
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#141210]/14 bg-white px-3.5 py-2 text-xs font-semibold text-[#141210] hover:bg-[#F4F2ED]">
-                  <Upload size={13} />
-                  {uploading ? "Uploading..." : "Choose Video / Audio"}
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-[8px] border border-[#171717]/[0.12] bg-white px-4 text-[13px] font-medium text-[#171717] transition-colors duration-150 hover:bg-[#F4F4F5]">
+                  <Upload size={16} strokeWidth={1.5} className="text-[#737373]" />
+                  {uploading ? "Uploading" : "Choose file"}
                   <input
                     type="file"
                     accept="video/mp4,video/webm,video/quicktime,audio/*"
@@ -404,18 +414,22 @@ export function CollectFormClient({ form, projectName }: CollectFormClientProps)
                 <button
                   type="button"
                   onClick={toggleVoiceRecord}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                  className={`inline-flex h-9 items-center gap-2 rounded-[8px] px-4 text-[13px] font-medium transition-colors duration-150 active:scale-[0.98] ${
                     recording
                       ? "bg-[#DC2626] text-white"
-                      : "border border-[#141210]/14 bg-white text-[#141210] hover:bg-[#F4F2ED]"
+                      : "border border-[#171717]/[0.12] bg-white text-[#171717] hover:bg-[#F4F4F5]"
                   }`}
                 >
-                  {recording ? <Square size={12} /> : <Mic size={13} />}
-                  {recording ? "Stop Recording" : "Record Voice Note"}
+                  {recording ? (
+                    <Square size={16} strokeWidth={1.5} />
+                  ) : (
+                    <Mic size={16} strokeWidth={1.5} className="text-[#737373]" />
+                  )}
+                  {recording ? "Stop recording" : "Record voice note"}
                 </button>
 
                 {mediaUrl && (
-                  <span className="font-mono-code text-[11px] text-[#15803D]">
+                  <span className="font-mono-code text-[12px] text-[#16A34A]">
                     Clip attached ({mediaType})
                   </span>
                 )}
@@ -427,9 +441,9 @@ export function CollectFormClient({ form, projectName }: CollectFormClientProps)
         <div>
           <label
             htmlFor="authorHandle"
-            className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#5C5852]"
+            className="mb-2 block text-[12px] font-medium text-[#525252]"
           >
-            Social Handle (Optional)
+            Social handle (optional)
           </label>
           <input
             id="authorHandle"
@@ -437,14 +451,14 @@ export function CollectFormClient({ form, projectName }: CollectFormClientProps)
             value={authorHandle}
             onChange={(e) => setAuthorHandle(e.target.value)}
             placeholder="@alexrivera"
-            className="w-full rounded-xl border border-[#141210]/14 bg-[#FAF9F6] px-3.5 py-2.5 text-sm focus:border-[#141210] focus:bg-white focus:outline-none"
+            className="h-10 w-full rounded-[8px] border border-[#171717]/[0.12] bg-[#FAFAFA] px-3 text-[14px] text-[#171717] placeholder:text-[#737373] transition-colors duration-150 focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
           />
         </div>
 
         {error && (
           <div
             role="alert"
-            className="rounded-xl border border-[#DC2626]/25 bg-[#FEF2F2] px-4 py-3 text-xs font-medium text-[#B91C1C]"
+            className="rounded-[8px] border border-[#DC2626]/20 bg-[#FEF2F2] px-4 py-3 text-[13px] text-[#DC2626]"
           >
             {error}
           </div>
@@ -453,81 +467,75 @@ export function CollectFormClient({ form, projectName }: CollectFormClientProps)
         <button
           type="submit"
           disabled={submitting || uploading}
-          style={{ backgroundColor: form.accentColor }}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-92 disabled:opacity-50"
+          style={{ backgroundColor: accent }}
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[8px] px-5 text-[14px] font-medium text-white transition-opacity duration-150 hover:opacity-90 active:scale-[0.98] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
         >
-          {submitting && <Loader2 size={15} className="animate-spin" />}
-          {submitting ? "Submitting..." : "Submit Testimonial"}
+          {submitting && <Loader2 size={16} strokeWidth={1.5} className="animate-spin" />}
+          {submitting ? "Submitting" : "Submit testimonial"}
         </button>
 
-        <p className="text-center text-[11px] text-[#8C867D]">
-          Submissions enter moderation before appearing publicly. Powered by open-source{" "}
-          <Link href="/" className="font-semibold text-[#5C5852] underline">
+        <p className="text-center text-[12px] text-[#737373]">
+          Submissions enter moderation before appearing publicly · Powered by{" "}
+          <Link
+            href="/"
+            className="text-[#525252] underline decoration-[#171717]/25 underline-offset-4 hover:text-[#171717]"
+          >
             r8
           </Link>
-          .
         </p>
       </form>
 
-      {/* Live Card Preview Column */}
+      {/* Live Gallery Card Preview Column */}
       <aside className="lg:col-span-5">
         <div className="sticky top-8 space-y-4">
           <div className="flex items-center justify-between">
-            <span className="font-mono-code text-xs font-semibold uppercase tracking-widest text-[#6A655D]">
-              Live Card Preview
+            <span className="text-[12px] font-medium text-[#737373]">
+              Live card preview
             </span>
-            <span className="rounded-full border border-[#141210]/10 bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#5C5852]">
+            <span className="font-mono-code text-[12px] text-[#737373]">
               Pending until approved
             </span>
           </div>
 
-          <div className="rounded-2xl border border-[#141210]/[0.09] bg-white p-6 shadow-[0_8px_32px_rgba(20,18,16,0.05)]">
+          <article className="rounded-[12px] border border-[#171717]/[0.08] bg-white p-6 shadow-[0_8px_24px_rgba(0,0,0,0.06)]">
             <div className="mb-4 flex items-center justify-between">
-              <StarRating rating={rating} size={15} />
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#141210]/[0.08] bg-[#F4F2ED] px-2 py-0.5 text-[11px] font-medium text-[#5C5852]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#15803D]" />
-                Verified
-              </span>
+              <StarRating rating={rating} size={16} />
             </div>
 
-            <p className="text-[15px] leading-relaxed text-[#26231F] whitespace-pre-line">
+            <p className="text-[15px] leading-[1.6] text-[#171717] whitespace-pre-line">
               “
               {quote.trim() ||
-                "Switching to r8 took less than two minutes. Our Wall of Love loads instantly and we stopped paying $59/mo for a testimonial widget."}
+                "Switching to r8 took less than two minutes. Our Wall of Love loads cleanly and matches our typography."}
               ”
             </p>
 
-            <div className="mt-6 flex items-center gap-3 border-t border-[#141210]/[0.07] pt-4">
-              <div
-                className="flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold text-white"
-                style={{ backgroundColor: form.accentColor }}
-              >
-                {(authorName.trim() || "AR")
-                  .split(/\s+/)
-                  .slice(0, 2)
-                  .map((p) => p[0])
-                  .join("")
-                  .toUpperCase()}
-              </div>
-              <div>
-                <div className="text-sm font-semibold text-[#141210]">
-                  {authorName.trim() || "Alex Rivera"}
+            <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#171717]/[0.08] pt-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <div
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[12px] font-medium ${toneForName(
+                    previewName
+                  )}`}
+                >
+                  {getInitials(previewName)}
                 </div>
-                <div className="text-xs text-[#6A655D]">
-                  {[authorRole.trim() || "Founder", authorCompany.trim() || "Acme DevTools"]
-                    .filter(Boolean)
-                    .join(" · ")}
+                <div className="min-w-0">
+                  <div className="truncate text-[14px] font-medium text-[#171717]">
+                    {previewName}
+                  </div>
+                  <div className="truncate text-[13px] text-[#525252]">
+                    {previewMeta}
+                  </div>
                 </div>
               </div>
+              <span className="font-mono-code shrink-0 text-[12px] text-[#737373]">
+                Direct · Today
+              </span>
             </div>
-          </div>
+          </article>
 
-          <div className="rounded-2xl border border-[#141210]/[0.08] bg-[#F4F1EA]/70 p-4 text-xs leading-relaxed text-[#5C5852]">
-            <strong className="font-semibold text-[#141210]">
-              Why teams love r8 forms:
-            </strong>{" "}
-            Every text field and URL is strictly sanitized server-side. No login walls, no
-            clunky popups, and optional 1-click voice or video attachments.
+          <div className="rounded-[12px] border border-[#171717]/[0.08] bg-[#F4F4F5] p-4 text-[13px] leading-[20px] text-[#525252]">
+            Every field and link is sanitized server-side before saving. No account
+            required to share feedback.
           </div>
         </div>
       </aside>

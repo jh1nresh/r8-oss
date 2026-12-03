@@ -1,27 +1,75 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-sans), "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-display: var(--font-display), "Instrument Serif", Georgia, serif;
+  --font-sans: var(--font-sans), "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: var(--font-display), "Fraunces", Georgia, serif;
   --font-mono: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
+}
+
+:root {
+  --r8-bg: #fafafa;
+  --r8-surface: #ffffff;
+  --r8-raised: #f4f4f5;
+  --r8-ink: #171717;
+  --r8-secondary: #525252;
+  --r8-muted: #737373;
+  --r8-hairline: rgba(23, 23, 23, 0.08);
+  --r8-accent: #1d4ed8;
+  --r8-accent-hover: #1e40af;
+  --r8-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
+    background-color: var(--r8-bg);
+    color: var(--r8-ink);
   }
 
   body {
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
+
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    transition-timing-function: var(--r8-ease);
+  }
 }
 
 .font-display {
   font-family: var(--font-display), Georgia, serif;
+  font-style: normal;
+  font-weight: 400;
 }
 
 .font-mono-code {
   font-family: var(--font-mono), ui-monospace, monospace;
+}
+
+.r8-ease {
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes r8-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.r8-enter {
+  animation: r8-enter 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.r8-enter-delay {
+  animation: r8-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
 }
 
 @keyframes r8-marquee {
@@ -36,15 +84,17 @@
 .r8-marquee-track {
   display: flex;
   width: max-content;
-  animation: r8-marquee 38s linear infinite;
+  animation: r8-marquee 42s linear infinite;
 }
 
 .r8-marquee-wrap:hover .r8-marquee-track {
   animation-play-state: paused;
 }
 
-.r8-editorial-grid {
-  background-image: linear-gradient(to right, rgba(20, 18, 16, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(20, 18, 16, 0.04) 1px, transparent 1px);
-  background-size: 48px 48px;
+@media (prefers-reduced-motion: reduce) {
+  .r8-enter,
+  .r8-enter-delay,
+  .r8-marquee-track {
+    animation: none;
+  }
 }
