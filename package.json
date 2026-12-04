@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "description": "Open-source Senja & Testimonial.to alternative — collect testimonials and embed beautiful Walls of Love",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev -p 3102",
     "build": "next build",
