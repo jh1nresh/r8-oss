@@ -8,8 +8,11 @@ const globalForDb = globalThis as unknown as {
 };
 
 export function resolveDbPath(): string {
-  if (process.env.R8_DB_PATH) {
-    return process.env.R8_DB_PATH;
+  if (process.env.R8_DB_PATH?.trim()) {
+    return process.env.R8_DB_PATH.trim();
+  }
+  if (process.env.VERCEL) {
+    return "/tmp/r8/r8.db";
   }
   return path.join(process.cwd(), "data", "r8.db");
 }

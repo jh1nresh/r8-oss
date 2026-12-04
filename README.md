@@ -4,6 +4,8 @@
 
 `r8` is an open-source (AGPL-3.0), self-hostable testimonial collection platform and embeddable Wall of Love widget engine built with Next.js, TypeScript, Tailwind CSS, and zero-config SQLite (+ PostgreSQL schema parity).
 
+> **Live Demo:** https://r8.jeezlabs.io · **Moderation & Widget Studio:** https://r8.jeezlabs.io/dashboard · **Public Collection Form:** https://r8.jeezlabs.io/collect/demo
+
 ![r8 Landing Page & Interactive Wall of Love](./docs/r8-landing-unslop.png)
 
 ![r8 Widget Studio & Live Embed Preview](./docs/r8-studio-unslop.png)

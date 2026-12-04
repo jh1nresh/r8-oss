@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import fsSync from "fs";
 import fs from "fs/promises";
 import path from "path";
 import type { MediaType } from "./types";
@@ -25,7 +26,15 @@ export interface StoredMediaResult {
 }
 
 export function getUploadDir(): string {
-  return process.env.R8_UPLOAD_DIR || path.join(process.cwd(), "uploads");
+  if (process.env.R8_UPLOAD_DIR?.trim()) {
+    return process.env.R8_UPLOAD_DIR.trim();
+  }
+  if (process.env.VERCEL) {
+    const dir = "/tmp/r8/uploads";
+    fsSync.mkdirSync(dir, { recursive: true });
+    return dir;
+  }
+  return path.join(process.cwd(), "uploads");
 }
 
 export function getStorageAdapterMode(): "local" | "s3" {
