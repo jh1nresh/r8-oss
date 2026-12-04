@@ -86,30 +86,18 @@ Supported `data-layout` values:
 
 ---
 
-## Security & Architecture Invariants
+## Security & Verification
 
-- **Strict XSS & URL Sanitization (`src/lib/sanitize.ts`)**: All user-submitted quotes, names, roles, tags, and URLs are sanitized server-side. `javascript:`, `vbscript:`, `data:`, `file:`, and protocol-relative URLs are rejected.
-- **Public Widget Isolation (`src/lib/repository.ts`)**: Public widget queries (`GET /api/widget/[projectSlug]` and `/embed/[projectSlug]`) hard-code `status = 'approved'` and never leak `pending` or `archived` testimonials.
-- **Public Submissions Default to `pending`**: Every submission to `/api/forms/[slug]/submit` enters moderation before going live.
-- **Safe Media Uploads (`src/lib/storage.ts`)**: Strict MIME allowlist, 25MB cap, path-traversal protection, and clean local/S3 adapter boundary.
+Security, isolation, upload, and repo-hygiene invariants are enforced via Vitest (`tests/`):
+
+```bash
+npm run typecheck && npm test && npm run build
+node scripts/bench.mjs
+```
 
 ---
 
 ## Open-Core & Enterprise (`ee/`)
 
-Core `r8` is licensed under **GNU AGPL-3.0** (see [`LICENSE`](./LICENSE)).
-Enterprise/Cloud Pro features live cleanly inside [`ee/`](./ee/README.md):
-- White-label badge removal (`Collected with r8`)
-- Custom widget & form domains
-- Automated social mention syncing
-- Team seats & approval roles
-
----
-
-## Verification & Tests
-
-```bash
-npm run typecheck   # tsc --noEmit
-npm test            # Vitest unit, API, security & property tests
-npm run build       # Production Next.js build
-```
+Core `r8` is licensed under **GNU AGPL-3.0** ([`LICENSE`](./LICENSE)).
+Commercial add-ons live cleanly inside [`ee/`](./ee/README.md) (badge removal, custom domains, social auto-sync, team seats).

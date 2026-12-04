@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { DM_Sans, Fraunces, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -30,6 +30,16 @@ export const metadata: Metadata = {
     "Self-hosted open-source alternative to Senja and Testimonial.to. Collect customer testimonials, import social proof, and embed fast Walls of Love with one script tag.",
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FAFAFA" },
+    { media: "(prefers-color-scheme: dark)", color: "#141415" },
+  ],
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -40,7 +50,7 @@ export default function RootLayout({
       lang="en"
       className={`${displaySerif.variable} ${sans.variable} ${mono.variable}`}
     >
-      <body className="min-h-screen bg-[#FAFAFA] text-[#171717] font-sans antialiased selection:bg-[#1D4ED8]/15 selection:text-[#171717]">
+      <body className="min-h-[100dvh] bg-[#FAFAFA] text-[#171717] font-sans antialiased selection:bg-[#1D4ED8]/15 selection:text-[#171717]">
         {children}
       </body>
     </html>

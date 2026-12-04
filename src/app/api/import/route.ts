@@ -1,41 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
+import { handleJson } from "@/lib/http";
 import { createTestimonial } from "@/lib/repository";
 import { importFromSocialUrl } from "@/lib/social-import";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: NextRequest) {
-  try {
+export const POST = (request: NextRequest) =>
+  handleJson(async () => {
     const body = await request.json();
-
-    // Mode 1: Parse a social URL (returns prefilled preview for editor)
     if (body.mode === "parse" || (!body.save && body.url)) {
-      const parsed = await importFromSocialUrl(body.url);
-      return NextResponse.json({ preview: parsed });
+      return NextResponse.json({ preview: await importFromSocialUrl(body.url) });
     }
-
-    // Mode 2: Save imported social testimonial into DB
-    const created = createTestimonial({
-      projectId: body.projectId,
+    const testimonial = createTestimonial({
+      ...body,
       status: body.status === "approved" ? "approved" : "pending",
       featured: Boolean(body.featured),
       source: body.source || "manual",
       sourceUrl: body.sourceUrl || body.url || "",
       rating: body.rating ?? 5,
-      quote: body.quote,
-      authorName: body.authorName,
-      authorRole: body.authorRole ?? "",
-      authorCompany: body.authorCompany ?? "",
-      authorHandle: body.authorHandle ?? "",
-      authorAvatarUrl: body.authorAvatarUrl ?? "",
-      tags: body.tags ?? [],
     });
-
-    return NextResponse.json({ testimonial: created }, { status: 201 });
-  } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Social import failed" },
-      { status: 400 }
-    );
-  }
-}
+    return NextResponse.json({ testimonial }, { status: 201 });
+  }, "Social import failed");

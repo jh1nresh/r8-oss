@@ -10,55 +10,69 @@ const MAX_QUOTE_LEN = 2000;
 const MAX_SHORT_LEN = 140;
 const MAX_URL_LEN = 2048;
 
-const SLUG_REGEX = /^[a-z0-9](?:[a-z0-9-]{1,62}[a-z0-9])?$/;
-const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])$/;
+const DIRTY_TEXT_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069<>]/;
+const CONTROL_CHARS_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g;
+const DANGEROUS_BLOCK_RE = /<\s*(script|style|iframe|object|embed|svg)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi;
+const UNCLOSED_DANGEROUS_RE = /<\s*(script|style|iframe|object|embed|svg)\b[\s\S]*$/gi;
+const TAG_RE = /<[^>]*>/g;
+const ANGLE_RE = /[<>]/g;
+const DANGEROUS_SCHEME_RE = /^(?:javascript|vbscript|data|file|blob):/i;
+const URL_INVISIBLE_RE = /[\u0000-\u0020\u007F-\u00A0\u1680\u2000-\u200F\u2028-\u202F\u205F\u3000\uFEFF]+/g;
+const UPLOAD_PATH_RE = /^\/api\/uploads\/[a-zA-Z0-9][a-zA-Z0-9._-]*\.(?:mp4|mov|webm|mp3|m4a|ogg|wav)$/i;
+const ENTITY_RE = /&#x([0-9a-f]+);?|&#([0-9]+);?|&colon;/gi;
 
-const DANGEROUS_PROTOCOL_PATTERNS = [
-  /^\s*javascript:/i,
-  /^\s*vbscript:/i,
-  /^\s*data:/i,
-  /^\s*file:/i,
-  /^\s*blob:/i,
-];
+function decodeSchemeEntities(raw: string): string {
+  if (!raw.includes("&")) return raw;
+  return raw.replace(ENTITY_RE, (m, hex, dec) => {
+    if (m.toLowerCase() === "&colon;") return ":";
+    const code = hex ? parseInt(hex, 16) : parseInt(dec, 10);
+    return Number.isFinite(code) && code > 0 && code <= 0x10ffff
+      ? String.fromCodePoint(code)
+      : "";
+  });
+}
 
 /**
- * Strips all HTML tags, script/style payloads, control chars, and dangerous inline event text.
- * Output is safe plain text ready for storage and React rendering.
+ * Strips all HTML tags, script/style payloads (including nested/unclosed),
+ * control/bidi chars, and stray angle brackets. Fast-paths clean text.
  */
 export function sanitizePlainText(input: unknown, maxLength = MAX_SHORT_LEN): string {
   if (typeof input !== "string") return "";
 
-  let cleaned = input
-    // Remove null bytes & non-printable control characters except newline/tab
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
-    // Strip complete script/style/iframe/object/svg blocks including their contents
-    .replace(/<\s*(script|style|iframe|object|embed|svg)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, "")
-    // Strip any remaining HTML tags
-    .replace(/<[^>]*>/g, "")
-    // Collapse unclosed angle brackets to prevent tag smuggling
-    .replace(/[<>]/g, "")
-    .trim();
-
-  if (cleaned.length > maxLength) {
-    cleaned = cleaned.slice(0, maxLength).trim();
+  if (!DIRTY_TEXT_RE.test(input)) {
+    const trimmed = input.trim();
+    return trimmed.length > maxLength ? trimmed.slice(0, maxLength).trim() : trimmed;
   }
 
-  return cleaned;
+  let cleaned = input.replace(CONTROL_CHARS_RE, "");
+  while (cleaned.includes("<")) {
+    const next = cleaned
+      .replace(DANGEROUS_BLOCK_RE, "")
+      .replace(UNCLOSED_DANGEROUS_RE, "")
+      .replace(TAG_RE, "");
+    if (next === cleaned) break;
+    cleaned = next;
+  }
+  if (cleaned.includes("<") || cleaned.includes(">")) {
+    cleaned = cleaned.replace(ANGLE_RE, "");
+  }
+  cleaned = cleaned.trim();
+  return cleaned.length > maxLength ? cleaned.slice(0, maxLength).trim() : cleaned;
 }
 
 export function sanitizeQuote(input: unknown): string {
   if (typeof input !== "string") return "";
-  const cleaned = sanitizePlainText(input, MAX_QUOTE_LEN)
-    .replace(/\r\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-  return cleaned;
+  const cleaned = sanitizePlainText(input, MAX_QUOTE_LEN);
+  if (!cleaned.includes("\r") && !cleaned.includes("\n\n\n")) return cleaned;
+  return cleaned.replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 /**
- * Validates and normalizes external or local-upload URLs.
- * STRICTLY rejects javascript:, vbscript:, data:, file:, blob:, and protocol-relative smuggling.
- * Returns "" for empty input, throws Error on disallowed/malformed URLs.
+ * Validates and normalizes external http(s) or local-upload media URLs.
+ * Rejects javascript:, vbscript:, data:, file:, blob:, entity/whitespace-obfuscated
+ * variants, credentials, and path traversal.
  */
 export function sanitizeUrl(
   input: unknown,
@@ -67,37 +81,35 @@ export function sanitizeUrl(
   const { allowRelativeUpload = false, fieldName = "URL" } = options;
 
   if (input === undefined || input === null) return "";
-  if (typeof input !== "string") {
-    throw new Error(`Invalid ${fieldName}: must be a string`);
-  }
+  if (typeof input !== "string") throw new Error(`Invalid ${fieldName}: must be a string`);
 
   const trimmed = input.trim();
   if (!trimmed) return "";
-
   if (trimmed.length > MAX_URL_LEN) {
     throw new Error(`Invalid ${fieldName}: exceeds maximum length`);
   }
-
-  // Strip invisible characters/whitespace before protocol inspection to defeat "java\tscript:" tricks
-  const collapsed = trimmed.replace(/[\u0000-\u0020\u007F]+/g, "");
-
-  for (const pattern of DANGEROUS_PROTOCOL_PATTERNS) {
-    if (pattern.test(trimmed) || pattern.test(collapsed)) {
-      throw new Error(`Unsafe ${fieldName}: disallowed URL protocol`);
-    }
+  if (trimmed.includes("\u0000")) {
+    throw new Error(`Unsafe ${fieldName}: null byte not allowed`);
   }
 
-  // Allow safe internal uploaded media URLs only when explicitly permitted
+  // Fast path for clean relative uploads
   if (allowRelativeUpload && trimmed.startsWith("/api/uploads/")) {
-    if (!/^\/api\/uploads\/[a-zA-Z0-9._-]+$/.test(trimmed) || trimmed.includes("..")) {
+    if (!UPLOAD_PATH_RE.test(trimmed) || trimmed.includes("..")) {
       throw new Error(`Unsafe ${fieldName}: invalid upload path`);
     }
     return trimmed;
   }
 
-  // Disallow protocol-relative URLs like //evil.com
-  if (trimmed.startsWith("//")) {
-    throw new Error(`Unsafe ${fieldName}: protocol-relative URLs are not allowed`);
+  // Fast path: only run entity/invisible-char scheme stripping when not already clean http(s)://
+  const lowerPrefix = trimmed.slice(0, 8).toLowerCase();
+  if (!lowerPrefix.startsWith("https://") && !lowerPrefix.startsWith("http://")) {
+    const collapsed = decodeSchemeEntities(trimmed).replace(URL_INVISIBLE_RE, "");
+    if (DANGEROUS_SCHEME_RE.test(collapsed)) {
+      throw new Error(`Unsafe ${fieldName}: disallowed URL protocol`);
+    }
+    if (trimmed.startsWith("//") || collapsed.startsWith("//")) {
+      throw new Error(`Unsafe ${fieldName}: protocol-relative URLs are not allowed`);
+    }
   }
 
   let parsed: URL;
@@ -110,8 +122,6 @@ export function sanitizeUrl(
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
     throw new Error(`Unsafe ${fieldName}: only http and https URLs are allowed`);
   }
-
-  // Reject embedded credentials in URLs
   if (parsed.username || parsed.password) {
     throw new Error(`Unsafe ${fieldName}: credentials in URLs are not allowed`);
   }
@@ -119,52 +129,39 @@ export function sanitizeUrl(
   return parsed.toString();
 }
 
-/**
- * Strictly validates slugs for projects and collection forms.
- * Only lowercase alphanumeric + internal single hyphens, 3-64 chars (or 2-64 chars).
- */
 export function validateSlug(input: unknown): string {
-  if (typeof input !== "string") {
-    throw new Error("Slug must be a string");
-  }
+  if (typeof input !== "string") throw new Error("Slug must be a string");
   const normalized = input.trim().toLowerCase();
   if (normalized.length < 2 || normalized.length > 64) {
     throw new Error("Slug must be between 2 and 64 characters");
   }
-  if (!/^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])$/.test(normalized) || normalized.includes("--")) {
+  if (!SLUG_RE.test(normalized) || normalized.includes("--")) {
     throw new Error("Slug must contain only lowercase letters, numbers, and single hyphens");
   }
-  void SLUG_REGEX;
   return normalized;
 }
 
-/**
- * Validates integer star ratings strictly within [1, 5].
- */
 export function validateRating(input: unknown): number {
   const num = typeof input === "string" && input.trim() !== "" ? Number(input) : input;
   if (typeof num !== "number" || !Number.isFinite(num) || !Number.isInteger(num)) {
     throw new Error("Rating must be an integer between 1 and 5");
   }
-  if (num < 1 || num > 5) {
-    throw new Error("Rating must be between 1 and 5");
-  }
+  if (num < 1 || num > 5) throw new Error("Rating must be between 1 and 5");
   return num;
 }
 
 export function sanitizeHexColor(input: unknown, fallback = "#E5482E"): string {
   if (typeof input !== "string") return fallback;
   const trimmed = input.trim();
-  return HEX_COLOR_REGEX.test(trimmed) ? trimmed : fallback;
+  return HEX_COLOR_RE.test(trimmed) ? trimmed : fallback;
 }
 
 export function sanitizeTags(input: unknown): string[] {
-  let raw: string[] = [];
-  if (Array.isArray(input)) {
-    raw = input.filter((v): v is string => typeof v === "string");
-  } else if (typeof input === "string") {
-    raw = input.split(",");
-  }
+  const raw = Array.isArray(input)
+    ? input.filter((v): v is string => typeof v === "string")
+    : typeof input === "string"
+      ? input.split(",")
+      : [];
 
   const unique = new Set<string>();
   for (const tag of raw) {
@@ -190,42 +187,31 @@ export function sanitizePrompts(input: unknown): string[] {
 }
 
 export function validateModerationStatus(input: unknown): ModerationStatus {
-  if (input === "pending" || input === "approved" || input === "archived") {
-    return input;
-  }
+  if (input === "pending" || input === "approved" || input === "archived") return input;
   throw new Error("Invalid status: must be pending, approved, or archived");
 }
 
 export function validateTestimonialSource(input: unknown): TestimonialSource {
-  if (
-    input === "form" ||
+  return input === "form" ||
     input === "x" ||
     input === "linkedin" ||
     input === "producthunt" ||
     input === "manual"
-  ) {
-    return input;
-  }
-  return "manual";
+    ? input
+    : "manual";
 }
 
 export function validateMediaType(input: unknown): MediaType {
-  if (input === "video" || input === "audio" || input === "none") {
-    return input;
-  }
-  return "none";
+  return input === "video" || input === "audio" || input === "none" ? input : "none";
 }
 
 export function sanitizeWidgetLayout(input: unknown): WidgetLayout {
-  if (
-    input === "masonry" ||
+  return input === "masonry" ||
     input === "marquee" ||
     input === "carousel" ||
     input === "badge"
-  ) {
-    return input;
-  }
-  return "masonry";
+    ? input
+    : "masonry";
 }
 
 export function sanitizeWidgetTheme(input: unknown): WidgetTheme {

@@ -24,10 +24,7 @@ export function StarRating({
 
   if (!interactive) {
     return (
-      <div
-        className="inline-flex items-center gap-1"
-        aria-label={`${clamped} out of 5 stars`}
-      >
+      <div className="inline-flex shrink-0 items-center gap-1" aria-label={`${clamped} out of 5 stars`}>
         {[1, 2, 3, 4, 5].map((n) => (
           <Star
             key={n}
@@ -42,11 +39,7 @@ export function StarRating({
   }
 
   return (
-    <div
-      className="inline-flex items-center gap-1"
-      role="radiogroup"
-      aria-label="Star rating"
-    >
+    <div className="inline-flex shrink-0 items-center gap-1" role="radiogroup" aria-label="Star rating">
       {[1, 2, 3, 4, 5].map((n) => {
         const active = n <= clamped;
         return (
@@ -57,7 +50,7 @@ export function StarRating({
             aria-checked={n === clamped}
             aria-label={`Rate ${n} star${n > 1 ? "s" : ""}`}
             onClick={() => onChange?.(n)}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] transition-colors duration-150 hover:bg-[#F4F4F5] active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] transition-[transform,background-color] duration-150 hover:bg-[#F4F4F5] active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
           >
             <Star
               size={size}

@@ -1,67 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  deleteTestimonial,
-  getTestimonialById,
-  updateTestimonial,
-} from "@/lib/repository";
+import { handleJson } from "@/lib/http";
+import { deleteTestimonial, getTestimonialById, updateTestimonial } from "@/lib/repository";
 
 export const dynamic = "force-dynamic";
+type Ctx = { params: Promise<{ id: string }> };
 
-export async function GET(
-  _request: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
-  const { id } = await context.params;
-  const item = getTestimonialById(id);
-  if (!item) {
-    return NextResponse.json({ error: "Testimonial not found" }, { status: 404 });
-  }
-  return NextResponse.json({ testimonial: item });
+export async function GET(_req: NextRequest, { params }: Ctx) {
+  const item = getTestimonialById((await params).id);
+  return item ? NextResponse.json({ testimonial: item }) : NextResponse.json({ error: "Testimonial not found" }, { status: 404 });
 }
 
-export async function PATCH(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
-  try {
-    const { id } = await context.params;
-    const body = await request.json();
-    const updated = updateTestimonial(id, {
-      status: body.status,
-      featured: body.featured,
-      rating: body.rating,
-      quote: body.quote,
-      authorName: body.authorName,
-      authorRole: body.authorRole,
-      authorCompany: body.authorCompany,
-      authorHandle: body.authorHandle,
-      authorAvatarUrl: body.authorAvatarUrl,
-      sourceUrl: body.sourceUrl,
-      mediaUrl: body.mediaUrl,
-      mediaType: body.mediaType,
-      tags: body.tags,
-    });
+export const PATCH = (request: NextRequest, { params }: Ctx) =>
+  handleJson(async () => {
+    const updated = updateTestimonial((await params).id, await request.json());
+    return updated ? NextResponse.json({ testimonial: updated }) : NextResponse.json({ error: "Testimonial not found" }, { status: 404 });
+  }, "Failed to update testimonial");
 
-    if (!updated) {
-      return NextResponse.json({ error: "Testimonial not found" }, { status: 404 });
-    }
-    return NextResponse.json({ testimonial: updated });
-  } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to update testimonial" },
-      { status: 400 }
-    );
-  }
-}
-
-export async function DELETE(
-  _request: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
-  const { id } = await context.params;
-  const deleted = deleteTestimonial(id);
-  if (!deleted) {
-    return NextResponse.json({ error: "Testimonial not found" }, { status: 404 });
-  }
-  return NextResponse.json({ ok: true, id });
+export async function DELETE(_req: NextRequest, { params }: Ctx) {
+  const { id } = await params;
+  return deleteTestimonial(id)
+    ? NextResponse.json({ ok: true, id })
+    : NextResponse.json({ error: "Testimonial not found" }, { status: 404 });
 }

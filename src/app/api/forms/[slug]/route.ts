@@ -1,73 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  deleteCollectionForm,
-  getCollectionFormBySlug,
-  updateCollectionForm,
-} from "@/lib/repository";
+import { handleJson } from "@/lib/http";
+import { deleteCollectionForm, getCollectionFormBySlug, updateCollectionForm } from "@/lib/repository";
 
 export const dynamic = "force-dynamic";
+type Ctx = { params: Promise<{ slug: string }> };
 
-export async function GET(
-  _request: NextRequest,
-  context: { params: Promise<{ slug: string }> }
-) {
-  try {
-    const { slug } = await context.params;
-    const form = getCollectionFormBySlug(slug);
-    if (!form) {
-      return NextResponse.json({ error: "Collection form not found" }, { status: 404 });
-    }
-    return NextResponse.json({ form });
-  } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Invalid form slug" },
-      { status: 400 }
-    );
-  }
-}
+export const GET = (_req: NextRequest, { params }: Ctx) =>
+  handleJson(async () => {
+    const form = getCollectionFormBySlug((await params).slug);
+    return form ? NextResponse.json({ form }) : NextResponse.json({ error: "Collection form not found" }, { status: 404 });
+  }, "Invalid form slug");
 
-export async function PATCH(
-  request: NextRequest,
-  context: { params: Promise<{ slug: string }> }
-) {
-  try {
-    const { slug } = await context.params;
-    const body = await request.json();
-    const updated = updateCollectionForm(slug, {
-      title: body.title,
-      subtitle: body.subtitle,
-      prompts: body.prompts,
-      thankYouMessage: body.thankYouMessage,
-      allowVideo: body.allowVideo,
-      accentColor: body.accentColor,
-    });
-    if (!updated) {
-      return NextResponse.json({ error: "Collection form not found" }, { status: 404 });
-    }
-    return NextResponse.json({ form: updated });
-  } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to update form" },
-      { status: 400 }
-    );
-  }
-}
+export const PATCH = (request: NextRequest, { params }: Ctx) =>
+  handleJson(async () => {
+    const updated = updateCollectionForm((await params).slug, await request.json());
+    return updated ? NextResponse.json({ form: updated }) : NextResponse.json({ error: "Collection form not found" }, { status: 404 });
+  }, "Failed to update form");
 
-export async function DELETE(
-  _request: NextRequest,
-  context: { params: Promise<{ slug: string }> }
-) {
-  try {
-    const { slug } = await context.params;
-    const deleted = deleteCollectionForm(slug);
-    if (!deleted) {
-      return NextResponse.json({ error: "Collection form not found" }, { status: 404 });
-    }
-    return NextResponse.json({ ok: true, slug });
-  } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Invalid form slug" },
-      { status: 400 }
-    );
-  }
-}
+export const DELETE = (_req: NextRequest, { params }: Ctx) =>
+  handleJson(async () => {
+    const { slug } = await params;
+    return deleteCollectionForm(slug)
+      ? NextResponse.json({ ok: true, slug })
+      : NextResponse.json({ error: "Collection form not found" }, { status: 404 });
+  }, "Invalid form slug");

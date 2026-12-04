@@ -1,38 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { handleJson } from "@/lib/http";
 import { createCollectionForm, listCollectionForms } from "@/lib/repository";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  try {
-    const forms = listCollectionForms();
-    return NextResponse.json({ forms });
-  } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to list forms" },
-      { status: 500 }
-    );
-  }
-}
+export const GET = () =>
+  handleJson(() => NextResponse.json({ forms: listCollectionForms() }), "Failed to list forms", 500);
 
-export async function POST(request: NextRequest) {
-  try {
+export const POST = (request: NextRequest) =>
+  handleJson(async () => {
     const body = await request.json();
-    const form = createCollectionForm({
-      projectId: body.projectId,
-      slug: body.slug,
-      title: body.title,
-      subtitle: body.subtitle,
-      prompts: body.prompts,
-      thankYouMessage: body.thankYouMessage,
-      allowVideo: body.allowVideo,
-      accentColor: body.accentColor,
-    });
-    return NextResponse.json({ form }, { status: 201 });
-  } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Invalid collection form" },
-      { status: 400 }
-    );
-  }
-}
+    return NextResponse.json({ form: createCollectionForm(body) }, { status: 201 });
+  }, "Invalid collection form");

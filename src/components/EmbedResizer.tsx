@@ -2,38 +2,28 @@
 
 import { useEffect, useRef } from "react";
 
-interface EmbedResizerProps {
+export function EmbedResizer({
+  embedId,
+  children,
+}: {
   embedId?: string;
   children: React.ReactNode;
-}
-
-export function EmbedResizer({ embedId, children }: EmbedResizerProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
+}) {
+  const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!embedId || typeof window === "undefined" || window.parent === window) {
-      return;
-    }
-
+    if (!embedId || typeof window === "undefined" || window.parent === window) return;
     const postHeight = () => {
-      const el = containerRef.current;
+      const el = ref.current;
       if (!el) return;
-      const height = Math.ceil(el.getBoundingClientRect().height);
       window.parent.postMessage(
-        {
-          type: "r8-resize",
-          embedId,
-          height,
-        },
+        { type: "r8-resize", embedId, height: Math.ceil(el.getBoundingClientRect().height) },
         "*"
       );
     };
-
     postHeight();
     const observer = new ResizeObserver(postHeight);
-    if (containerRef.current) {
-      observer.observe(containerRef.current);
-    }
+    if (ref.current) observer.observe(ref.current);
     window.addEventListener("load", postHeight);
     return () => {
       observer.disconnect();
@@ -41,5 +31,5 @@ export function EmbedResizer({ embedId, children }: EmbedResizerProps) {
     };
   }, [embedId]);
 
-  return <div ref={containerRef}>{children}</div>;
+  return <div ref={ref}>{children}</div>;
 }

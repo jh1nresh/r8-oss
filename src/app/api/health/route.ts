@@ -1,20 +1,18 @@
 import { NextResponse } from "next/server";
 import { getEnterpriseEntitlements } from "@ee/index";
-import { getDefaultProject, getDashboardStats } from "@/lib/repository";
+import { getDashboardStats, getDefaultProject } from "@/lib/repository";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
     const project = getDefaultProject();
-    const stats = getDashboardStats(project.id);
-    const entitlements = getEnterpriseEntitlements();
     return NextResponse.json({
       ok: true,
       service: "r8",
       project: project.slug,
-      stats,
-      tier: entitlements.tier,
+      stats: getDashboardStats(project.id),
+      tier: getEnterpriseEntitlements().tier,
     });
   } catch (error) {
     return NextResponse.json(

@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { canUseEnterpriseFeature } from "@ee/index";
-import { listApprovedTestimonialsForWidget } from "@/lib/repository";
+import {
+  getRepositoryVersionTag,
+  listApprovedTestimonialsForWidget,
+} from "@/lib/repository";
 import {
   clampRadius,
   sanitizeHexColor,
@@ -19,10 +22,13 @@ export async function GET(
     const { searchParams } = new URL(request.url);
     const featuredOnly = searchParams.get("featured") === "true";
     const tag = searchParams.get("tag") || undefined;
+    const rawLimit = searchParams.get("limit");
+    const limit = rawLimit ? Number(rawLimit) : undefined;
 
     const result = listApprovedTestimonialsForWidget(projectSlug, {
       featuredOnly,
       tag,
+      limit,
     });
 
     if (!result) {
@@ -30,41 +36,36 @@ export async function GET(
     }
 
     const canRemoveBadge = canUseEnterpriseFeature("remove_badge");
-    const hideBadgeRequested = searchParams.get("hideBadge") === "true";
-    const showBadge = !(canRemoveBadge && hideBadgeRequested);
+    const showBadge = !(canRemoveBadge && searchParams.get("hideBadge") === "true");
+    const layout = sanitizeWidgetLayout(searchParams.get("layout"));
+    const theme = sanitizeWidgetTheme(searchParams.get("theme"));
+    const accent = sanitizeHexColor(searchParams.get("accent"), result.project.accentColor);
+    const radius = clampRadius(searchParams.get("radius"), 16);
 
+    const etag = `W/"r8-${result.project.slug}-${getRepositoryVersionTag()}-${featuredOnly ? 1 : 0}-${tag ?? ""}-${layout}-${theme}-${showBadge ? 1 : 0}"`;
+    const headers = {
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "public, max-age=15, s-maxage=60, stale-while-revalidate=300",
+      ETag: etag,
+    };
+
+    if (request.headers.get("if-none-match") === etag) {
+      return new NextResponse(null, { status: 304, headers });
+    }
+
+    const count = result.testimonials.length;
     const avgRating =
-      result.testimonials.length > 0
-        ? Number(
-            (
-              result.testimonials.reduce((acc, t) => acc + t.rating, 0) /
-              result.testimonials.length
-            ).toFixed(2)
-          )
-        : 5;
+      count > 0
+        ? Number((result.testimonials.reduce((acc, t) => acc + t.rating, 0) / count).toFixed(2))
+        : 0;
 
     return NextResponse.json(
       {
         project: result.project,
         testimonials: result.testimonials,
-        meta: {
-          count: result.testimonials.length,
-          avgRating,
-          showBadge,
-          layout: sanitizeWidgetLayout(searchParams.get("layout")),
-          theme: sanitizeWidgetTheme(searchParams.get("theme")),
-          accent: sanitizeHexColor(
-            searchParams.get("accent"),
-            result.project.accentColor
-          ),
-          radius: clampRadius(searchParams.get("radius"), 16),
-        },
+        meta: { count, avgRating, showBadge, layout, theme, accent, radius },
       },
-      {
-        headers: {
-          "Access-Control-Allow-Origin": "*",
-        },
-      }
+      { headers }
     );
   } catch (error) {
     return NextResponse.json(

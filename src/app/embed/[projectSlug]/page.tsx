@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { canUseEnterpriseFeature } from "@ee/index";
 import { EmbedResizer } from "@/components/EmbedResizer";
 import { WallOfLove } from "@/components/WallOfLove";
+import { normalizeAccent } from "@/lib/ui";
 import { listApprovedTestimonialsForWidget } from "@/lib/repository";
 import {
   clampRadius,
@@ -12,57 +13,42 @@ import {
 
 export const dynamic = "force-dynamic";
 
-interface EmbedPageProps {
-  params: Promise<{ projectSlug: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}
-
-function pickParam(val: string | string[] | undefined): string | undefined {
-  return Array.isArray(val) ? val[0] : val;
-}
+const pick = (val: string | string[] | undefined) => (Array.isArray(val) ? val[0] : val);
 
 export default async function EmbedPage({
   params,
   searchParams,
-}: EmbedPageProps) {
+}: {
+  params: Promise<{ projectSlug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { projectSlug } = await params;
   const query = await searchParams;
 
-  const featuredOnly = pickParam(query.featured) === "true";
-  const tag = pickParam(query.tag);
-
   let data;
   try {
-    data = listApprovedTestimonialsForWidget(projectSlug, { featuredOnly, tag });
+    data = listApprovedTestimonialsForWidget(projectSlug, {
+      featuredOnly: pick(query.featured) === "true",
+      tag: pick(query.tag),
+    });
   } catch {
     notFound();
   }
-  if (!data) {
-    notFound();
-  }
+  if (!data) notFound();
 
-  const layout = sanitizeWidgetLayout(pickParam(query.layout));
-  const theme = sanitizeWidgetTheme(pickParam(query.theme));
-  const projectDefaultAccent =
-    data.project.accentColor.toUpperCase() === "#E5482E"
-      ? "#1D4ED8"
-      : data.project.accentColor;
-  const accent = sanitizeHexColor(pickParam(query.accent), projectDefaultAccent);
-  const radius = clampRadius(pickParam(query.radius), 12);
-  const showRatings = pickParam(query.ratings) !== "false";
-  const showDates = pickParam(query.dates) !== "false";
-  const embedId = pickParam(query.embedId);
-
-  const canRemoveBadge = canUseEnterpriseFeature("remove_badge");
-  const hideBadgeRequested = pickParam(query.hideBadge) === "true";
-  const showBadge = !(canRemoveBadge && hideBadgeRequested);
-
-  const dark = theme === "dark";
+  const layout = sanitizeWidgetLayout(pick(query.layout));
+  const theme = sanitizeWidgetTheme(pick(query.theme));
+  const accent = sanitizeHexColor(pick(query.accent), normalizeAccent(data.project.accentColor));
+  const radius = clampRadius(pick(query.radius), 12);
+  const showRatings = pick(query.ratings) !== "false";
+  const showDates = pick(query.dates) !== "false";
+  const embedId = pick(query.embedId);
+  const showBadge = !(canUseEnterpriseFeature("remove_badge") && pick(query.hideBadge) === "true");
 
   return (
     <main
-      className={`min-h-screen w-full p-4 sm:p-6 ${
-        dark ? "bg-[#141415] text-[#EDEDED]" : "bg-[#FAFAFA] text-[#171717]"
+      className={`min-h-[100dvh] w-full p-4 sm:p-6 ${
+        theme === "dark" ? "bg-[#141415] text-[#EDEDED]" : "bg-[#FAFAFA] text-[#171717]"
       }`}
     >
       <EmbedResizer embedId={embedId}>

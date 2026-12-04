@@ -1,16 +1,7 @@
 export type ModerationStatus = "pending" | "approved" | "archived";
-
-export type TestimonialSource =
-  | "form"
-  | "x"
-  | "linkedin"
-  | "producthunt"
-  | "manual";
-
+export type TestimonialSource = "form" | "x" | "linkedin" | "producthunt" | "manual";
 export type MediaType = "none" | "video" | "audio";
-
 export type WidgetLayout = "masonry" | "marquee" | "carousel" | "badge";
-
 export type WidgetTheme = "light" | "dark";
 
 export interface Project {
@@ -56,19 +47,6 @@ export interface Testimonial {
   tags: string[];
   createdAt: string;
   updatedAt: string;
-}
-
-export interface WidgetConfig {
-  projectSlug: string;
-  layout: WidgetLayout;
-  theme: WidgetTheme;
-  accentColor: string;
-  radius: number;
-  showRatings: boolean;
-  showDates: boolean;
-  hideBadge: boolean;
-  featuredOnly: boolean;
-  tag?: string;
 }
 
 export interface SocialImportResult {
